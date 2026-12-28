@@ -328,12 +328,18 @@ namespace StarColor
             dest.SetColor(color,source.HasProperty(color)?source.GetColor(color):Color.white);
             dest.SetTexture(mainTex,page?page:Texture2D.whiteTexture);
         }
+        static bool AtlasTarget(RenderTexture rt)=>
+            rt.IsCreated() && rt.dimension==UnityEngine.Rendering.TextureDimension.Tex2D &&
+            rt.depth==0 && rt.antiAliasing<=1 &&
+            (rt.format==RenderTextureFormat.ARGB32 || rt.format==RenderTextureFormat.BGRA32 || rt.format==RenderTextureFormat.Default);
         static Material Paint(Material source,Shader original,int kind){
             // Poisoned tools use their own tint or hue shift as a state cue.
             if(kind==ToolIcon && (source.IsKeywordEnabled("RECOLOUR") || source.IsKeywordEnabled("CAN_HUESHIFT")))
                 return source;
             var page=source.GetTexture(mainTex);
-            if(page is RenderTexture)return source;
+            // Skin loaders such as Stitchwork and Patchwork composite tk2d atlases
+            // (and their vanilla backups) onto flat 2D ARGB32 RenderTextures.
+            if(page is RenderTexture rt && !AtlasTarget(rt))return source;
             var key=(source,kind,page);
             if(used.TryGetValue(key,out var value))return value;
             if(used.Count==pool.Count)pool.Add(NewPaint());

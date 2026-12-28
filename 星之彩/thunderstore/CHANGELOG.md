@@ -1,3 +1,7 @@
+## 1.1.1
+
+- Fixed compatibility with Stitchwork and Patchwork skin loaders by allowing 2D ARGB32 atlas RenderTextures in sprite recoloring (restoring recoloring both with skins active and after disabling skins).
+
 ## 1.1.0
 
 - Redesigned the F9 editor with material previews, a movable panel, compact controls and English and Simplified Chinese labels.
