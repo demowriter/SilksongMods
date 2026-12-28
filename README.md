@@ -31,3 +31,5 @@ dotnet run --project .\血条\tests\SilkHealthBars.Tests.csproj -c Release
 ## 许可证
 
 本仓库的两个子项目统一采用 [MIT 许可证](LICENSE)。游戏、商标、截图中的游戏内容及第三方依赖的权利归各自权利人所有。游戏文件、BepInEx 和可选的深渊纹章模组需自行准备。
+
+欢迎大家 Fork [GitHub 源码](https://github.com/demowriter/SilksongMods)，随意修改、继续更新，也希望大家免费分享，别把原版或修改版拿去卖。
