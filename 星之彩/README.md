@@ -1,0 +1,72 @@
+# 星之彩 · StarColor
+
+在《空洞骑士：丝之歌》Windows 版里按 **F9** 调整皮肤、HUD 和招式配色。支持原版及使用相同角色渲染器的皮肤。界面可自动切换中英文，按标题拖动。打开面板会暂停角色输入，游戏时间仍按原有状态推进。
+
+[中英文使用说明](packaging/README.md) · [版本记录](thunderstore/CHANGELOG.md) · [验证记录](docs/verification.txt)
+
+![游戏中的星之彩面板、幻夜配色和深渊纹章 HUD](docs/ingame.png)
+
+## 主要功能
+
+- 12 张预设卡，8 种可混合的动态材质，四色、六色与静态或流动渐变。支持 HSV 取色、RGB 滑杆和十六进制色值。
+- 角色、血条、纹章、缚丝球、丝轴、图标和招式独立设置。图标默认跟随丝轴。仅斗篷按原贴图色相选择布料，相近色可能一起命中。
+- 普攻、冲刺、蓄力、上劈、下劈、飞针、缚丝和六项丝技可分别编辑。单项丝技依次继承全部丝技、全部招式、总体。可编辑内外层、高光和描边。
+- 残血流焰、满丝星光、受击脉冲均可单独开关。纹章可绑定独立快照，另有四个方案位和分享码或文件交换。
+- 可选接入 Muziyun 的原版深渊纹章 2.1.1。通过版本、程序集和资源检查后才开启专用接入，三种形态共用绑定，支持额外眼层。其他皮肤及普通纹章无需安装深渊。
+
+![12 套实机配色对照，角色与血条截自同一地点](docs/presets.png)
+
+## 从源码构建
+
+本目录是 [SilksongMods](../README.md) 中的独立 Windows PC 插件项目。目标游戏为 Windows x64 Mono 1.1.33502，使用 Direct3D 11 和 BepInEx 5。需要 .NET 8 SDK。游戏程序集与加载器从本机游戏目录读取。仓库不包含游戏文件、原模组、个人设置或预编译着色器包。
+
+第一次构建还需要 Python 3.10、Windows SDK 中的 x64 fxc。先在本目录运行以下命令并选择游戏根目录。根据提示输入实际目录，或在构建命令中使用 `-GameDir`。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\shader\requirements.txt
+$env:SILKSONG_GAME = Read-Host '游戏根目录'
+.\Build.ps1 -Test -Nexus -Thunderstore
+```
+
+也可将根目录单独写在未入库的 `GameDir.local.txt` 第一行。解析顺序为命令行、环境变量、本地文本。脚本优先调用本目录的 Python 虚拟环境，着色器缺失或源码更新时自动重建。若更换游戏版本，运行一次 `-RebuildShader` 并重新核对兼容性。
+
+| 命令 | 用途 |
+| --- | --- |
+| `dotnet run --project tests/StarColor.Tests.csproj -c Release` | 仅测配色与分组，不需要本机游戏 |
+| `.\Build.ps1` | 生成普通手动安装包 |
+| `.\Build.ps1 -Install` | 游戏关闭时安装插件和说明，保留已有配置 |
+| `.\Build.ps1 -Test -Nexus` | 生成 Nexus 手动包和单独的页面材料 |
+| `.\Build.ps1 -Test -Thunderstore` | 生成带图标、依赖、说明和版本记录的管理器包 |
+| `.\Build.ps1 -Test -Nexus -Thunderstore -Install` | 一次构建、双平台打包并安装 |
+
+版本从 DLL 的程序集版本读取，发布时一并更新 `src/Plugin.cs` 中的模组版本和 `thunderstore/CHANGELOG.md`。两个平台共用 `packaging/README.md`。ZIP 每次带时间戳与旁置 SHA256，文件逐项校验。安装时只复制本模组到 `BepInEx/plugins/StarColor`。构建脚本没有上传功能。
+
+| 目录 | 内容 |
+| --- | --- |
+| `src/` | 插件入口、编辑器、配色存储、角色与 HUD 注册、深渊适配 |
+| `assets/` | 流光纹理、色卡和本地生成的着色器包 |
+| `shader/` | HLSL、Python 构建脚本及依赖 |
+| `tests/` | 纯 C# 回归检查 |
+| `packaging/` | 双语说明和两种格式的文件清单 |
+| `nexus/`、`docs/` | Nexus 页面文案、图片和验证记录 |
+| `thunderstore/` | 图标、清单模板和更新日志，构建时补入版本号 |
+| `dist/Nexus/`、`dist/Thunderstore/` | 本地发布物，分别选择对应 ZIP，避免重复安装 |
+
+## 其他 PC 模组接入
+
+仅登记实际绘制的本地实例。模组自行生成的模型、脱离角色层级的投射物和自绘特效需要额外接入。使用自定义的渲染器时可在实例启用后、回收前分别调用下列接口。
+
+```csharp
+PaletteApi.Register(renderer, PaletteApi.Target.Character);
+PaletteApi.RegisterAttack(trailRenderer, PaletteApi.AttackKind.Dash, PaletteApi.Target.Additive);
+// When these instances return to their pool
+PaletteApi.Unregister(trailRenderer);
+PaletteApi.Unregister(renderer);
+```
+
+`PaletteApi` 位于 `StarColor` 命名空间。普通攻击特效可省略第三个参数，单幅径向特效可用 `Target.Radial`。避免修改共用材质和纹理。深渊纹章的接入使用内存钩子，保留原插件文件。
+
+## 许可证
+
+本项目与 [SilksongMods](../README.md) 仓库共用根目录的 [MIT 许可证](../LICENSE)。

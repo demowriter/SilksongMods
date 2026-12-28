@@ -1,0 +1,31 @@
+# Local build products, package outputs and interpreters
+/.build/
+/.venv/
+/.vs/
+/.idea/
+/*.local
+*.local.txt
+*.local.props
+*.dll
+*.pdb
+*.exe
+*.zip
+*.sha256
+*.log
+*.cfg
+*.dat
+*.key
+*.pfx
+.env
+.env.*
+/BepInEx/
+/Hollow Knight Silksong_Data/
+/bin/
+/obj/
+/dist/
+/tests/bin/
+/tests/obj/
+*.user
+*.bak
+*.tmp
+__pycache__/

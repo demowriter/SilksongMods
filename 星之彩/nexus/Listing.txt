@@ -1,0 +1,41 @@
+Game
+Hollow Knight Silksong
+
+Mod name
+StarColor - Live Palette Editor for Skins, HUD and Attacks
+
+Summary
+Recolor skins, the HUD and attacks with F9. Blend animated materials, customize each Silk Skill, share profiles and switch colors automatically by crest. English and Chinese.
+
+Description
+使用 Description.txt 中的中英文介绍。界面支持英文和简体中文。
+
+Main file
+StarColor - Windows x64
+
+File description
+For Windows x64 Mono, Direct3D 11 and BepInEx 5. Extract into the game directory, enter a save and press F9. Includes English and Chinese instructions.
+
+Required
+BepInEx 5 for Windows x64
+https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6
+
+Optional
+Abyss Crest by Muziyun
+https://thunderstore.io/c/hollow-knight-silksong/p/Muziyun/Abyss_Crest/
+Use the original 2.1.1 release with Assets intact for the optional eye and transformation support.
+
+Changelog
+Live English and Chinese editor, cursor fix, cloak filter, material mixing, combat reactions, per-crest snapshots, attack groups, sharing and support for existing palettes.
+
+图片顺序与图注
+01-cover.png     StarColor — live palette editor
+02-presets.png   Twelve palettes on the character and HUD in the same room with Abyss Crest 2.1.1
+03-palette.png   Editor — Aurora
+04-attacks.png   Attack layers and outline in the English editor
+05-abyss.png     Crest bindings with the optional Abyss integration
+06-profiles.png  Save and share a palette
+07-options.png   Combat reactions and cloak hue
+08-ingame.png    In-game editor, character and HUD with the Reverie palette
+
+只上传本目录上一级的新版 Nexus ZIP 作为主文件。图片和介绍单独使用。作者、权限及授权范围由发布账号确定。上传前按实际情况标注 AI 辅助开发。

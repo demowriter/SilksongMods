@@ -1,0 +1,5 @@
+SilkHealthBars - Enemy and Boss Health Bars
+
+Standalone enemy, elite and boss health bars with damage trails, multi-boss focus and in-game settings. Includes English and Chinese menus.
+
+Requires BepInEx 5 for Silksong on Windows. Built against Silksong 1.1.33502.

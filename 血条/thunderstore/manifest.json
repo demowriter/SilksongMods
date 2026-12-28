@@ -1,0 +1,8 @@
+{
+  "name": "SilkHealthBars",
+  "description": "Overhead enemy and elite health bars, a silk boss gauge and multi-boss focus. Configure visibility, timers, position and size in the game's Options menu. English and Chinese.",
+  "website_url": "https://github.com/demowriter/SilksongMods/tree/main/%E8%A1%80%E6%9D%A1",
+  "dependencies": [
+    "silksong_modding-BepInExPack_Silksong-1.0.3"
+  ]
+}

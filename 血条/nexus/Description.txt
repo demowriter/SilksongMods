@@ -1,0 +1,17 @@
+[b]SilkHealthBars[/b]
+
+Open Options > Enemy Health Bars from the main menu or pause menu to change the display. Use your controller, keyboard or mouse. Changes save when you go back.
+
+[b]Combat[/b]
+Regular enemies have thin overhead bars. Elites have a mask and show numbers briefly after taking damage. A gold trail marks health recently lost. The boss gauge shows the name and remaining health, with smaller gauges for simultaneous opponents. The last boss you hit takes the main gauge.
+
+[b]Customization[/b]
+Each tier has a visibility mode and a hit timer from 0.1 to 5 seconds. Choose one of six boss positions and scale the HUD from 75% to 150%. Chinese and English menu labels are included.
+
+[b]Installation[/b]
+Install BepInEx 5 for Silksong. Merge the BepInEx folder into the game directory. Restart the game. Remove BepInEx/plugins/SilkHealthBars to uninstall. The plugin does not write to game saves.
+
+The preview uses simulated combat data. Enemy classification combines known encounters and health thresholds. Mods that change health or replace enemies may change the category.
+
+[b]中文说明[/b]
+安装丝之歌 BepInEx 5 后，将压缩包内 BepInEx 目录合并到游戏根目录并重启。打开「选项 → 怪物血条」即可设置小怪、精英和首领的显示方式、时长、首领位置及整体大小。预览使用模拟战斗数据。

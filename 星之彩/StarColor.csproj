@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <NuGetAudit>false</NuGetAudit>
+    <GameDir Condition="'$(GameDir)' == ''">$(SILKSONG_GAME)</GameDir>
+    <ManagedDir Condition="'$(ManagedDir)' == ''">$(GameDir)\Hollow Knight Silksong_Data\Managed</ManagedDir>
+    <CoreDir Condition="'$(CoreDir)' == ''">$(GameDir)\BepInEx\core</CoreDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\*.cs"/>
+    <EmbeddedResource Include="assets\starcolor.bundle" LogicalName="starcolor.bundle"/>
+    <EmbeddedResource Include="assets\editor.png" LogicalName="editor.png"/>
+    <EmbeddedResource Include="assets\current.png" LogicalName="starcolor.png"/>
+    <_Game Include="mscorlib;netstandard;System;System.Core;Assembly-CSharp;Assembly-CSharp-firstpass;PlayMaker;TeamCherry.TK2D;TeamCherry.Localization;TeamCherry.SharedUtils;UnityEngine;UnityEngine.CoreModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.Physics2DModule;UnityEngine.InputLegacyModule;UnityEngine.AssetBundleModule;UnityEngine.IMGUIModule;UnityEngine.ParticleSystemModule;UnityEngine.ImageConversionModule;UnityEngine.TextRenderingModule;Unity.ResourceManager;Unity.Addressables;Unity.InputSystem"/>
+    <_Core Include="BepInEx;0Harmony;Mono.Cecil;MonoMod.Utils;MonoMod.RuntimeDetour"/>
+    <Reference Include="@(_Game->'$(ManagedDir)\%(Identity).dll')" Private="false"/>
+    <Reference Include="@(_Core->'$(CoreDir)\%(Identity).dll')" Private="false"/>
+  </ItemGroup>
+  <Target Name="CheckGame" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')" Text="Set GameDir to the Silksong PC folder."/>
+    <Error Condition="!Exists('$(CoreDir)\BepInEx.dll')" Text="BepInEx 5 core libraries required."/>
+  </Target>
+</Project>

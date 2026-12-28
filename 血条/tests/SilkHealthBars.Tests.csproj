@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\src\Options.cs;..\src\Health.cs;..\src\BossNames.cs;..\src\EnemyMonitor.cs;..\src\HealthHud.cs;..\src\EffigyGauge.cs"/>
+  </ItemGroup>
+</Project>

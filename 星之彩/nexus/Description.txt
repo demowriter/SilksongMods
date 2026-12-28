@@ -1,0 +1,36 @@
+Give your cloak an aurora, your dash a violet trail and your Silk Skills a golden edge. StarColor lets you see changes as you make them. Press F9 in a save and choose a card to begin. Switch Dye off to restore your original colors.
+
+WHAT YOU CAN CHANGE
+
+• Use 12 palettes and blend any two of 8 animated materials. Adjust highlights, motion, four or six colors, and static or flowing gradients.
+• Edit the character, masks, crest, Bind orb, Silk spool, icons and attacks separately. Keep the HUD in its original colors if you prefer.
+• Set colors for basic attacks, dashes, charged strikes, up and down attacks, Clawline, Bind and six Silk Skills. Edit the core, body, edge, highlights and outline of supported effects.
+• React to combat with low-health flames, brighter stars at full Silk and a short pulse after damage. All three are optional.
+• Pin different palettes to crests. Save four profiles and exchange a palette by code or file. Import shows a preview before you confirm.
+• Choose English or Simplified Chinese, or let the editor follow the game.
+
+FIRST SESSION
+
+1. Install BepInEx 5 for Windows x64. With the game closed, extract this ZIP beside the executable. Check for BepInEx/plugins/StarColor/StarColor.dll.
+2. Enter a save. Press F9 and drag the title to move the panel. The panel blocks character input. Pause first if you want time to stop.
+3. Choose Editor → Global → Aurora. Pick Flame on the Mix row. Try 35% for a softer second layer. Under Attacks choose Basic → Frost and Dash → Violet.
+4. Use Profiles to save the result. To assign it to one crest, open Crests, select that crest and pin the current palette. Each binding is a snapshot. Pin again after editing to update it.
+5. Press F9 to close. The hotkey lives in BepInEx/config/local.silksong.starcolor.cfg. Palettes are stored in BepInEx/config/StarColor.pal. Game saves are untouched.
+
+SKINS AND COMPATIBILITY
+
+The live test used Windows x64 Mono 1.1.33502, Direct3D 11 and BepInEx 5.4.23.6. For other graphics backends, try -force-d3d11. To uninstall, close the game and remove BepInEx/plugins/StarColor.
+
+Skins using the original character renderer can inherit the palette. Cloak only filters by the original fabric hue, so similar colors can be affected. Third-party custom renderers or detached effects may need their own integration.
+
+The original Abyss Crest 2.1.1 by Muziyun is optional. Its three forms share a binding and support a separate eye color when the integration is active. The in-game screenshots show this setup. The gallery combines character and HUD crops from twelve in-game captures. Editor close-ups are from a separate Unity test scene.
+
+Thanks to Team Cherry, BepInEx, the Silksong modding community and Muziyun. AI tools assisted with development, testing and documentation.
+
+中文说明
+
+进入存档后按 F9 打开星之彩。角色、血条、纹章、缚丝球、丝轴、图标、招式均可分别调色。支持 12 套预设、8 种动态材质混合、四色与六色渐变、仅斗篷调色、残血流焰、满丝星光和受击脉冲。可分别给普攻、冲刺和单项丝技指定颜色。
+
+「纹章绑定」按装备自动切换快照，「我的方案」支持四个方案位、分享码和文件交换。界面跟随游戏语言，也可手动切换中英文。按 F9 收起并保存。打开时游戏仍在运行，危险地点请先暂停。
+
+使用 Windows x64 Mono 版游戏、Direct3D 11 和 BepInEx 5。关闭游戏后解压到游戏目录。可选安装 Muziyun 的原版深渊纹章 2.1.1。沿用原角色渲染器的换肤可直接调色，独立绘制的模型与特效可能需要额外适配。仅斗篷按色相筛选，相近色可能一同变化。

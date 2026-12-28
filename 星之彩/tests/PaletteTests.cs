@@ -1,0 +1,134 @@
+using System;
+using System.IO;
+using System.Linq;
+using StarColor;
+
+static class PaletteTests
+{
+    static int checks;
+    static void Require(bool valid,string message){
+        if(!valid)throw new Exception(message);
+        checks++;
+    }
+    static void Main(){
+        var s=new Palette();
+        Require(!s.Enabled && s.Common==Palette.Off && s.Crest==null,"defaults");
+        Require(Palette.Presets.Length==12 && Palette.Presets.Select(x=>x[5]).Distinct().Count()==8,"catalogue");
+        for(int i=0;i<Palette.Presets.Length;i++){
+            s.Select(i,0);
+            Require(s.Common.SequenceEqual(Palette.Presets[i]),"fresh preset "+i);
+            Require(Palette.Valid(s.Current) && Palette.CardFor(s.Current[0])==i,"preset "+i);
+            s.Write(Palette.Silk,2,0xff1234);
+            Require(Palette.ReadAt(s.Current,Palette.Icons)==Palette.Offset(Palette.Silk),"follow silk");
+            s.Write(Palette.Icons,3,0x112233);
+            Require(s.Current[Palette.Offset(Palette.Icons)+2]==0xff1234,"fork from silk");
+            s.Write(Palette.Silk,2,0xabcdef);
+            Require(s.Current[Palette.Offset(Palette.Icons)+2]==0xff1234,"isolation");
+            s.Reset(Palette.Icons);
+            Require(Palette.ReadAt(s.Current,Palette.Icons)==Palette.Offset(Palette.Silk),"reset icon");
+            s.Reset(Palette.Silk);
+            Require(s.Current.Length==13 && Palette.ReadAt(s.Current,Palette.Icons)==0,"fallback");
+            s.Write(Palette.Moves,11,Palette.Outline);
+            s.Write(Palette.Hero,11,0x14);
+            Require(s.Current[85]==Palette.Outline && s.Current[25]==0x14,"black outline and eyes");
+            s.Current[12]=i%4;
+            var encoded=Palette.Encode(s.Current);
+            Require(s.Current.SequenceEqual(Palette.Parse(encoded)),"round trip");
+            for(int part=1;part<=7;part++)s.Write(part,10,(i+part)%4);
+            Require(Palette.Valid(s.Current) && (s.Current[13]&127)==127,"all enabled");
+            if(i<4)s.SaveSlot(i);
+        }
+        for(int i=0;i<4;i++){
+            s.CrestSlot=i+1;
+            Require(s.Crest.SequenceEqual(s.Slots[i]),"equip crest");
+            s.LoadSlot(i);
+            int main=s.Current[2];
+            s.Write(0,2,0x010101);
+            Require(s.Crest[2]==main && s.Crest!=s.Current,"slot is a snapshot");
+            s.LoadSlot(i);
+            Require(s.Current[2]==main && s.Current[12]==i,"restore full slot");
+        }
+        s.CrestSlot=5;
+        Require(s.Crest==Palette.Off && s.Common!=Palette.Off,"original on crest");
+        s.Enabled=false;
+        Require(s.Crest==null && s.Common==Palette.Off,"master switch");
+        s.Enabled=true;
+        foreach(var item in new[]{(0,19),(1,-1),(5,8),(6,201),(6,19),(7,101),(10,4),(12,4),(13,127),(25,1<<24),(85,1<<25)}){
+            var copy=(int[])s.Current.Clone();
+            copy[item.Item1]=item.Item2;
+            Require(!Palette.Valid(copy) && Palette.Parse(Palette.Encode(copy))==null,"reject field "+item);
+        }
+        Require(Palette.Parse("1,2,3")==null && Palette.Parse(new string('a',1400))==null,"bad input");
+        var p=new Palette{Enabled=true,Language=2};
+        p.Select(3,Palette.Moves);
+        Require(Palette.ReadAt(p.Current,Palette.Storm)==Palette.Offset(Palette.Moves),"inherited attack style");
+        p.Select(6,Palette.Arts);
+        Require(Palette.ReadAt(p.Current,Palette.Storm)==Palette.Offset(Palette.Arts),"inherited Silk Skill");
+        p.Write(Palette.Storm,11,Palette.Outline|0x112233);
+        Require(p.Current[Palette.Offset(Palette.Storm)+2]==Palette.Presets[6][2],"fork inherited skill");
+        p.Reset(Palette.Arts);
+        Require(Palette.Independent(p.Current,Palette.Storm) && Palette.ReadAt(p.Current,Palette.Dart)==Palette.Offset(Palette.Moves),"reset family");
+        Require(AttackFamily.Classify("Super Jump Needle Throw",15)==Palette.Claw &&
+            AttackFamily.Classify("ParryDash Dmg",8)==Palette.Parry && AttackFamily.Classify("Silk Charge DashBurst",8)==Palette.Dart &&
+            AttackFamily.Classify("Dash Slash",8)==Palette.Dash && AttackFamily.Abyss("VoidSpearArt/Draw")==Palette.Spear,"skill names");
+        for(int a=0;a<8;a++)for(int b=-1;b<8;b++){
+            int mix=Palette.Mix(a,b,99);
+            p.Write(0,5,mix);
+            Require(Palette.Valid(p.Current) && Palette.Primary(mix)==a && Palette.Secondary(mix)==(a==b?-1:b)
+                && Palette.Blend(mix)==(a==b || b<0?0:99),"mix "+a+"/"+b);
+        }
+        foreach(int bad in new[]{8,72,16,16|100<<7,0x110000,-1}){
+            p.Write(0,5,bad);
+            Require(!Palette.Valid(p.Current),"bad mix "+bad);
+        }
+        p.Write(0,5,Palette.Mix(0,7,1));
+        for(int part=1;part<=Palette.Parts;part++)p.Select(part%12,part);
+        p.Current[12]=3|Palette.Cloak|Palette.Critical|Palette.FullSilk|Palette.Pulse|(359<<8);
+        string share=Palette.Share(p.Current);
+        Require(Palette.Import(" "+share+"\n").SequenceEqual(p.Current),"share roundtrip");
+        foreach(string junk in new[]{null,"StarColor-2:!",new string('x',8000),"StarColor-2:MTAx",share.Replace("-2:","-1:")})
+            Require(Palette.Import(junk)==null,"invalid share");
+        p.Current[12]+=256;
+        Require(!Palette.Valid(p.Current),"reject hue 360");
+        p.Current[12]-=256;
+        p.Link("Hunter",p.Current);
+        p.Write(0,2,12345);
+        Require(p.Resolve("Hunter",true,false)[2]!=12345 && p.Resolve("Hunter",true,true)[2]==12345,"edit isolation");
+        p.Link("VoidCrestV1",Palette.Off);
+        Require(p.Resolve("VoidCrestV2",true,false)==Palette.Off || p.Resolve("VoidCrestV2",true,false)[0]==Palette.Original,"shared forms");
+        Require(p.Resolve("VoidCrest",false,false)==p.Current && p.Resolve("Wanderer",true,false)==p.Current,"no plugin or link");
+        p.Enabled=false;
+        Require(p.Resolve("Hunter",true,false)==Palette.Off,"master switch overrides link");
+        p.Enabled=true;
+        Require(!Palette.ValidKey("crest\nname") && !Palette.ValidKey(new string('z',121)),"bad key");
+        string path=Path.Combine(Path.GetTempPath(),"StarColor-"+Guid.NewGuid()+".pal");
+        try{
+            s.Save(path);
+            string previous=s.Serialize();
+            s.CrestSlot=0;
+            s.Save(path);
+            Require(Palette.Read(path).Serialize()==s.Serialize() && Palette.Read(path+".bak").Serialize()==previous,"save and backup");
+            p.Save(path);
+            Require(Palette.Read(path).Serialize()==p.Serialize(),"bindings and options persist");
+            var old=new Palette{Enabled=true,CrestSlot=1};
+            old.Write(7,1,0x234567);
+            var card=old.Current.Take(98).ToArray();
+            card[13]=0x50410040;
+            var lines=old.Serialize().Replace("\r","").TrimEnd().Split('\n');
+            lines[0]="StarColor 1";lines[1]="0,1,1";lines[2]=lines[14]=Palette.Encode(card);
+            File.WriteAllLines(path,lines);
+            var migrated=Palette.Read(path);
+            Require(migrated.Current.Length==Palette.Full && migrated.Current[Palette.Offset(7)+1]==0x234567 &&
+                migrated.Resolve("VoidCrest",true,false).SequenceEqual(migrated.Current) && migrated.Language==0,"legacy upgrade");
+            File.WriteAllText(path,"corrupt");
+            bool rejected=false;
+            try{Palette.Read(path);}catch(InvalidDataException){rejected=true;}
+            Require(rejected,"reject incomplete file");
+        }finally{
+            File.Delete(path);
+            File.Delete(path+".bak");
+            File.Delete(path+".tmp");
+        }
+        Console.WriteLine("PASS "+checks+" palette checks");
+    }
+}
