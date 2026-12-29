@@ -28,9 +28,9 @@ if ($Test) {
     & dotnet run --project "$root\tests\StarColor.Tests.csproj" -c Release
     if ($LASTEXITCODE -ne 0) {throw 'Palette checks failed'}
 }
-$shader="$root\assets\starcolor.bundle"
-if ($RebuildShader -or !(Test-Path -LiteralPath $shader) -or
-    (Get-Item "$root\shader\Flow.hlsl","$root\shader\build.py" | Where-Object {$_.LastWriteTimeUtc -gt [IO.File]::GetLastWriteTimeUtc($shader)})) {
+$oldestBundle=(@('starcolor','astral') | ForEach-Object { [IO.File]::GetLastWriteTimeUtc("$root\assets\$_.bundle") } | Sort-Object | Select-Object -First 1)
+if ($RebuildShader -or
+    (Get-Item "$root\shader\*.hlsl","$root\shader\build.py" | Where-Object {$_.LastWriteTimeUtc -gt $oldestBundle})) {
     $python="$root\.venv\Scripts\python.exe"
     if (!(Test-Path -LiteralPath $python)) {$python='python'}
     & $python "$root\shader\build.py" $GameDir

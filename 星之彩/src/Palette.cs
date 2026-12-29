@@ -55,6 +55,7 @@ namespace StarColor
         internal readonly int[][] Cards=new int[Presets.Length][];
         internal readonly int[][] Slots=new int[4][];
         internal int Index, CrestSlot, Language;
+        internal FxConfig Fx=new FxConfig();
         internal const string Abyss="VoidCrest";
         internal readonly SortedDictionary<string,int[]> Links=new SortedDictionary<string,int[]>(StringComparer.Ordinal);
         internal static bool IsAbyss(string key)=>key==Abyss || key=="VoidCrestV1" || key=="VoidCrestV2";
@@ -180,13 +181,20 @@ namespace StarColor
             foreach(var v in Cards)b.AppendLine(Encode(v));
             foreach(var v in Slots)b.AppendLine(Encode(v));
             foreach(var pair in Links)b.AppendLine(pair.Key+"\t"+(pair.Value[0]==Original?"off":Encode(pair.Value)));
+            b.AppendLine(Fx.Serialize());
             return b.ToString();
         }
         internal static Palette Read(string path){
             var result=new Palette();
             if(!File.Exists(path))return result;
             if(new FileInfo(path).Length>640000)throw new InvalidDataException("Palette file too large");
-            var lines=File.ReadAllLines(path);
+            var rawLines=File.ReadAllLines(path);
+            int lineCount=rawLines.Length;
+            if(lineCount>0 && rawLines[lineCount-1].StartsWith("#FX:",StringComparison.Ordinal)){
+                result.Fx=FxConfig.Parse(rawLines[lineCount-1]);
+                lineCount--;
+            }
+            var lines=lineCount==rawLines.Length?rawLines:new ArraySegment<string>(rawLines,0,lineCount).ToArray();
             int n=2+Presets.Length+4;
             bool legacy=lines.Length==n && lines[0]=="StarColor 1";
             if(!legacy && (lines.Length<n || lines.Length>n+128 || lines[0]!="StarColor 2"))throw new InvalidDataException("Unknown palette format");

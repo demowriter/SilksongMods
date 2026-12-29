@@ -1,3 +1,17 @@
+## 1.2.2
+
+- Retired Classic styling. Existing FX selections carry over to Astral.
+- Rebuilt water, flame, lightning, frost and petals with a shared atlas. Afterimages follow the equipped skin and animation frame.
+
+## 1.2.1
+
+- Added the Astral set with articulated wings, an animated eye and crown, and a path-following rift. Equip the set or switch individual pieces between Classic and Astral styling.
+- Reduced repeated allocations in Classic wing and trail updates.
+
+## 1.2.0
+
+- Added split rendering, dual-zone color controls, particle effects, wings, halo and trail in the Split/FX tab.
+
 ## 1.1.1
 
 - Fixed compatibility with Stitchwork and Patchwork skin loaders by allowing 2D ARGB32 atlas RenderTextures in sprite recoloring (restoring recoloring both with skins active and after disabling skins).

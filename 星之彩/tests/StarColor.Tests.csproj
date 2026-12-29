@@ -6,6 +6,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\src\Palette.cs" Link="Palette.cs" />
+    <Compile Include="..\src\FxConfig.cs" Link="FxConfig.cs" />
+    <Compile Include="..\src\AstralMotion.cs" Link="AstralMotion.cs" />
+    <Compile Include="..\src\AstralParticles.cs" Link="AstralParticles.cs" />
+    <Compile Include="..\src\AstralWake.cs" Link="AstralWake.cs" />
     <Compile Include="..\src\AttackFamily.cs" Link="AttackFamily.cs" />
   </ItemGroup>
 </Project>

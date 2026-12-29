@@ -26,7 +26,7 @@ namespace StarColor
         static int Untag(int role)=>role&255;
         sealed class Swatch
         {
-            internal readonly Color32[] stops=new Color32[8];
+            internal readonly Color32[] stops=new Color32[16];
             internal readonly Color[] ink=new Color[6];
             internal Texture2D tex;
             internal int mapping;
@@ -34,18 +34,19 @@ namespace StarColor
                 if(tex)Object.Destroy(tex);
                 tex=null;
             }
-            internal void Upload(int[] values,int offset,int part){
+            static Color32 FromRgb(int rgb,byte a)=>new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,a);
+            internal void Upload(int[] values,int offset,int part,FxConfig fx){
                 mapping=(uint)values[offset+10]<=3?values[offset+10]:0;
                 for(int i=0;i<ink.Length;i++){
                     int rgb=values[offset+(i<4?i+1:i+4)];
-                    stops[i]=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+                    stops[i]=FromRgb(rgb,255);
                     ink[i]=stops[i];
                 }
                 // Only a dedicated move swatch can opt into an outline.
                 // The shared and hero palettes use the last texel for eye RGB.
                 int accent=values[offset+11];
                 bool outline=Palette.Move(part) && (accent&0x1000000)!=0;
-                stops[6]=new Color32((byte)(accent>>16),(byte)(accent>>8),(byte)accent,(byte)(outline?0:255));
+                stops[6]=FromRgb(accent,(byte)(outline?0:255));
                 int style=values[offset+5];
                 stops[0].a=(byte)Palette.Primary(style);
                 stops[7]=new Color32((byte)(Palette.Secondary(style)+1),(byte)Palette.Blend(style),
@@ -53,10 +54,33 @@ namespace StarColor
                 stops[1].a=(byte)values[offset+6];
                 stops[2].a=(byte)values[offset+7];
                 stops[3].a=(byte)(mapping*85);
+
+                // Texels 8..13 carry Dual-Zone Split Rendering parameters; texel 14 carries live body pose
+                if(fx!=null && fx.SplitMode!=FxConfig.SplitOff){
+                    var zb=fx.CurrentZoneB;
+                    stops[8]=FromRgb(zb[0],(byte)fx.SplitMode);
+                    stops[9]=FromRgb(zb[1],(byte)Mathf.RoundToInt(fx.SplitAngle*255f/360f));
+                    stops[10]=FromRgb(zb[2],(byte)Mathf.RoundToInt((fx.SplitOffset+50)*255f/100f));
+                    stops[11]=FromRgb(zb[3],(byte)Mathf.RoundToInt(fx.SplitSoftness*255f/100f));
+                    stops[12]=FromRgb(zb[4],(byte)Mathf.RoundToInt(fx.SplitSeam*255f/100f));
+                    stops[13]=new Color32((byte)fx.SplitZoneBStyle,(byte)(fx.SplitWorldLock?255:0),(byte)(fx.SplitApplyMoves?255:0),255);
+                    stops[14]=posePacked;
+                }else{
+                    for(int i=8;i<16;i++)stops[i]=new Color32(0,0,0,0);
+                    stops[14]=new Color32(128,128,128,128);
+                }
+
                 if(!tex){
                     tex=new Texture2D(stops.Length,1,TextureFormat.RGBA32,false,true);
                     tex.filterMode=FilterMode.Point;tex.wrapMode=TextureWrapMode.Clamp;
                 }
+                tex.SetPixels32(stops);
+                tex.Apply(false,false);
+            }
+            internal void UpdatePose(Color32 packed){
+                if(!tex)return;
+                if(stops[14].r==packed.r && stops[14].g==packed.g && stops[14].b==packed.b && stops[14].a==packed.a)return;
+                stops[14]=packed;
                 tex.SetPixels32(stops);
                 tex.Apply(false,false);
             }
@@ -75,6 +99,52 @@ namespace StarColor
         static HeroController observed;
         static int effects;
         static float hitAt=-100;
+        static float poseCx,poseCy,poseLean,poseCurve;
+        static Color32 posePacked=new Color32(128,128,128,128);
+        static MeshFilter heroMesh;
+        static Rigidbody2D heroRb;
+        static HeroController poseHero;
+        static byte PackSigned(float v,float maxAbs)=>(byte)Mathf.RoundToInt(Mathf.Clamp01(v/maxAbs*.5f+.5f)*255f);
+        static void UpdateHeroPose(HeroController hero){
+            if(!hero){posePacked=new Color32(128,128,128,128);return;}
+            if(poseHero!=hero){
+                poseHero=hero;
+                heroMesh=hero.GetComponent<MeshFilter>();
+                heroRb=hero.GetComponent<Rigidbody2D>();
+                poseCx=poseCy=poseLean=poseCurve=0f;
+            }
+            float targetCx=0f,targetCy=0f;
+            if(heroMesh && heroMesh.sharedMesh){
+                var c=heroMesh.sharedMesh.bounds.center;
+                targetCx=Mathf.Clamp(c.x,-1.2f,1.2f);
+                targetCy=Mathf.Clamp(c.y,-1.2f,1.2f);
+            }
+            Vector2 vel=heroRb?heroRb.linearVelocity:Vector2.zero;
+            float sign=hero.transform.lossyScale.x<0f?-1f:1f;
+            float localVx=vel.x*sign;
+            float targetLean=Mathf.Clamp(localVx*0.032f,-0.55f,0.55f);
+            float targetCurve=Mathf.Clamp(-localVx*0.022f,-0.45f,0.45f);
+            if(hero.cState!=null){
+                if(hero.cState.dashing){
+                    targetLean=Mathf.Clamp(localVx*0.045f,-0.75f,0.75f);
+                    targetCurve=Mathf.Clamp(-localVx*0.032f,-0.65f,0.65f);
+                }else if(!hero.cState.onGround){
+                    // Subtle mid-air arc as Hornet rises and falls during jumps
+                    targetLean+=Mathf.Clamp(vel.y*0.008f,-0.14f,0.14f)*(localVx>=0f?1f:-1f);
+                    targetCurve+=Mathf.Clamp(-vel.y*0.014f,-0.25f,0.25f);
+                }
+            }
+            float k=Mathf.Clamp01(Time.deltaTime*14f);
+            poseCx=Mathf.Lerp(poseCx,targetCx,Mathf.Clamp01(Time.deltaTime*22f));
+            poseCy=Mathf.Lerp(poseCy,targetCy,Mathf.Clamp01(Time.deltaTime*22f));
+            poseLean=Mathf.Lerp(poseLean,targetLean,k);
+            poseCurve=Mathf.Lerp(poseCurve,targetCurve,k);
+            posePacked=new Color32(
+                PackSigned(poseCx,1.5f),
+                PackSigned(poseCy,1.5f),
+                PackSigned(poseLean,0.95f),
+                PackSigned(poseCurve,1.0f));
+        }
         static void Damaged(){if(live && (scope&Palette.Pulse)!=0)hitAt=Time.time;}
         static void Listen(HeroController hero){
             if(ReferenceEquals(hero,observed))return;
@@ -149,6 +219,7 @@ namespace StarColor
         }
         static void Apply(int[] values){
             overrides=values.Length>Header?values[Header]&PartMask:0;
+            var fx=config?.Fx;
             for(int part=0;part<=Parts;part++){
                 int offset=part==0?0:Header+1+(part-1)*Fields;
                 if(part!=0 && (overrides & (1<<(part-1)))==0){
@@ -156,11 +227,11 @@ namespace StarColor
                     continue;
                 }
                 if(swatches[part]==null)swatches[part]=new Swatch();
-                swatches[part].Upload(values,offset,part);
+                swatches[part].Upload(values,offset,part,fx);
             }
             applied=values;
         }
-        static byte[] Resource(string name){
+        internal static byte[] Resource(string name){
             using(var stream=typeof(FlowRenderer).Assembly.GetManifestResourceStream(name)){
                 if(stream==null)throw new FileNotFoundException(name);
                 var bytes=new byte[stream.Length];
@@ -185,6 +256,7 @@ namespace StarColor
             Debug.Log("StarColor ready");
         }
         static void Stop(){
+            AuraEffects.Clear();
             if(live){
                 Camera.onPreCull-=Before;Camera.onPostRender-=After;
                 live=false;IconChanged?.Invoke();
@@ -223,11 +295,21 @@ namespace StarColor
             keepBody=crest && id=="VoidCrest" && CrestHooks.Appearance=="Original";
             lowSpec=crest && CrestHooks.LowSpec;
             Status(hero);
+            if(config?.Fx!=null && config.Fx.SplitMode!=FxConfig.SplitOff)
+                UpdateHeroPose(hero);
             if(applied!=values)try{
                 Apply(values);
                 if(!live)Start();
                 IconChanged?.Invoke();
             }catch(Exception e){Fail(e);}
+            if(live && config?.Fx!=null){
+                if(config.Fx.SplitMode!=FxConfig.SplitOff){
+                    For(HeroPart)?.UpdatePose(posePacked);
+                    if(config.Fx.SplitApplyMoves)For(MovePart)?.UpdatePose(posePacked);
+                }
+                var swatch=For(HeroPart);
+                AuraEffects.Sync(hero,config.Fx,swatch.tex,ribbon,effects);
+            }
         }
         internal static void Suspend(){if(live)Stop();}
         internal static void Shutdown(){

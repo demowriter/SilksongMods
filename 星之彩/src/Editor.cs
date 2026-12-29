@@ -11,8 +11,8 @@ namespace StarColor
             Stroke=new Color32(50,57,82,255), Accent=new Color32(124,229,224,255),
             Focused=new Color32(57,51,96,255), Ink=new Color32(236,242,250,255),
             Muted=new Color32(159,179,204,255), Warm=new Color32(255,201,129,255);
-        static readonly string[] Tabs={"组件细调","配置开关","我的方案","纹章绑定"};
-        static readonly string[] EnglishTabs={"Editor","Options","Profiles","Crests"};
+        static readonly string[] Tabs={"组件细调","配置开关","我的方案","纹章绑定","分块特效"};
+        static readonly string[] EnglishTabs={"Editor","Options","Profiles","Crests","Split/FX"};
         bool pickingMove;
         static readonly string[] Groups={"星空","焰光","清辉"};
         static readonly int[] Cards={0,3,5,11,1,2,7,9,4,6,8,10};
@@ -70,6 +70,7 @@ namespace StarColor
             if(hueMap)Destroy(hueMap);
             if(spectrum)Destroy(spectrum);
             if(svMap)Destroy(svMap);
+            DisposeFxUi();
         }
         static void Fill(float x,float y,float w,float h,Color tint){
             if(Event.current.type!=EventType.Repaint)return;
@@ -269,15 +270,16 @@ namespace StarColor
             Text(start,513,Right-start,26,error??(Time.unscaledTime<noticeUntil?notice:null)??note,13,error==null?Muted:Warm);
         }
         void SwitchTab(int next){
+            if(next!=4)AstralArt.ClosePreview();
             tab=next;pickingMove=false;pending=null;notice=null;crestKey=null;ResetEditor();Apply();
         }
         void DrawWindow(){
             Box(0,0,W,H,13,Night);
             Box(0,0,W,H,13,Edge,1.3f);
             Brand();
-            for(int i=0;i<4;i++){
-                int k=i==2?3:i==3?2:i;
-                if(Navigation(i,k)){SwitchTab(k);return;}
+            int[] navOrder={0,4,1,3,2};
+            for(int i=0;i<navOrder.Length;i++){
+                if(Navigation(i,navOrder[i])){SwitchTab(navOrder[i]);return;}
             }
             if(Button(476,12,61,32,state.Language==0?L("自动","Auto"):state.Language==1?"中文":"EN",false,true,13)){
                 state.Language=(state.Language+1)%3;RefreshLanguage();dirty=true;confirm=-1;notice=null;
@@ -288,6 +290,7 @@ namespace StarColor
             if(Button(636,12,92,32,shortcut.Value+L("  收起","  Close"),false,true,13)){Show(false);return;}
             Fill(18,54,W-36,1,Stroke);
             if(tab==0){Fill(179,65,1,462,Stroke);DrawEditor();}
+            else if(tab==4)DrawFxTab();
             else if(tab==1)DrawOptions();
             else if(tab==3)DrawCrests();
             else DrawSlots();

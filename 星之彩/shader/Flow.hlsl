@@ -3,16 +3,20 @@
 struct Varying {
     float4 position : SV_POSITION;
     float4 vertex : COLOR0;
-    float2 uv : TEXCOORD0;
+    float4 uv : TEXCOORD0;
     float3 ribbon : TEXCOORD1;
-    nointerpolation float3 shade : TEXCOORD2;
-    nointerpolation float3 core : TEXCOORD3;
-    nointerpolation float3 light : TEXCOORD4;
-    nointerpolation float3 glint : TEXCOORD5;
+    nointerpolation float4 shade : TEXCOORD2;
+    nointerpolation float4 core : TEXCOORD3;
+    nointerpolation float4 light : TEXCOORD4;
+    nointerpolation float4 glint : TEXCOORD5;
     nointerpolation float4 under : TEXCOORD6;
     nointerpolation float4 flare : TEXCOORD7;
     nointerpolation float4 accent : TEXCOORD8;
     nointerpolation float4 mix : TEXCOORD9;
+    nointerpolation float4 splitShade : TEXCOORD10;
+    nointerpolation float4 splitCore : TEXCOORD11;
+    nointerpolation float4 splitLight : TEXCOORD12;
+    nointerpolation float4 splitGlint : TEXCOORD13;
 };
 #ifdef VERTEX
 cbuffer Draw : register(b0) {float4 tint : packoffset(c2);}
@@ -22,20 +26,36 @@ cbuffer Frame : register(b3) {float4x4 vp : packoffset(c17);}
 cbuffer Sprite : register(b4) {float4 renderer : packoffset(c0); float2 flip : packoffset(c1);}
 Texture2D<float4> stops : register(t0);
 SamplerState nearestStop : register(s0);
-float4 stopAt(float n){return stops.SampleLevel(nearestStop,float2((n+.5)/8.,.5),0);}
+float4 stopAt(float n){return stops.SampleLevel(nearestStop,float2((n+.5)/16.,.5),0);}
 Varying vsMain(float4 position : POSITION, float4 vertexColor : COLOR0, float2 uv : TEXCOORD0){
     Varying v;
     float4 local=float4(position.xy*flip,position.z,1.);
     v.position=mul(vp,mul(model,local));
-    v.uv=uv;
     v.vertex=vertexColor*renderer*tint;
     float4 a=stopAt(0),b=stopAt(1),c=stopAt(2),e=stopAt(3);
-    v.shade=a.rgb;v.core=b.rgb;v.light=c.rgb;v.glint=e.rgb;
+    float4 s0=stopAt(8),s1=stopAt(9),s2=stopAt(10),s3=stopAt(11),s4=stopAt(12),s5=stopAt(13),pose=stopAt(14);
+    v.shade=float4(a.rgb,s0.a);
+    v.core=float4(b.rgb,s1.a);
+    v.light=float4(c.rgb,s2.a);
+    v.glint=float4(e.rgb,s3.a);
     v.ribbon=float3(local.xy,clockTime.y*(b.a*2.55));
     v.under=float4(stopAt(4).rgb,floor(a.a*255.+.5)+e.a*.75);
     v.flare=float4(stopAt(5).rgb,c.a*2.55);
     v.accent=stopAt(6);
     v.mix=stopAt(7);
+    v.splitShade=float4(s0.rgb,s4.a);
+    v.splitCore=float4(s1.rgb,s5.r);
+    // Body-anchored head-to-feet spine coordinates (with real-time run/jump/dash lean & curve)
+    float2 pc=(pose.xy*2.-1.)*1.5;
+    float lean=(pose.z*2.-1.)*.95;
+    float2 rel=local.xy-pc;
+    float2 bodySplit=float2(rel.x-lean*rel.y,rel.y);
+    float facing=(model[0].x<0.?-1.:1.);
+    float2 worldSplit=float2(rel.x*facing,rel.y);
+    bool lockWorld=s5.g>.5;
+    v.uv=float4(uv,lockWorld?worldSplit:bodySplit);
+    v.splitLight=float4(s2.rgb,lockWorld?.5:pose.w);
+    v.splitGlint=float4(s3.rgb,s5.b);
     return v;
 }
 #else
@@ -57,34 +77,34 @@ float2 atlasSize(){
 float sat(float x){return clamp(x,0.,1.);}
 float peak(float3 x){return max(x.r,max(x.g,x.b));}
 float insideEdge(Varying input,float alpha,float width){
-    float2 dx=ddx(input.uv)*width,dy=ddy(input.uv)*width;
-    float side=min(min(atlas.Sample(atlasSampler,input.uv+dx).a,atlas.Sample(atlasSampler,input.uv-dx).a),
-                   min(atlas.Sample(atlasSampler,input.uv+dy).a,atlas.Sample(atlasSampler,input.uv-dy).a));
+    float2 dx=ddx(input.uv.xy)*width,dy=ddy(input.uv.xy)*width;
+    float side=min(min(atlas.Sample(atlasSampler,input.uv.xy+dx).a,atlas.Sample(atlasSampler,input.uv.xy-dx).a),
+                   min(atlas.Sample(atlasSampler,input.uv.xy+dy).a,atlas.Sample(atlasSampler,input.uv.xy-dy).a));
     return sat((alpha-side)*1.4);
 }
 float3 spectrum(Varying input,float phase){
     // Join the sixth stop back to the first, including across the animation loop.
     float u=frac(phase)*6.;
-    float3 c=lerp(input.shade,input.under.rgb,sat(u));
-    c=lerp(c,input.core,sat(u-1.));
-    c=lerp(c,input.light,sat(u-2.));
+    float3 c=lerp(input.shade.rgb,input.under.rgb,sat(u));
+    c=lerp(c,input.core.rgb,sat(u-1.));
+    c=lerp(c,input.light.rgb,sat(u-2.));
     c=lerp(c,input.flare.rgb,sat(u-3.));
-    c=lerp(c,input.glint,sat(u-4.));
-    return lerp(c,input.shade,sat(u-5.));
+    c=lerp(c,input.glint.rgb,sat(u-4.));
+    return lerp(c,input.shade.rgb,sat(u-5.));
 }
 // Effects have an ordered interior, rim and glints. Never wrap the last
 // highlight back to the darkest colour as on a repeating costume pattern.
 float3 layers(Varying input,float u,bool six){
     if(!six){
-        float3 c=lerp(input.shade,input.core,smoothstep(.02,.43,u));
-        c=lerp(c,input.light,smoothstep(.40,.72,u));
-        return lerp(c,input.glint,smoothstep(.78,1.,u));
+        float3 c=lerp(input.shade.rgb,input.core.rgb,smoothstep(.02,.43,u));
+        c=lerp(c,input.light.rgb,smoothstep(.40,.72,u));
+        return lerp(c,input.glint.rgb,smoothstep(.78,1.,u));
     }
-    float3 c=lerp(input.shade,input.under.rgb,smoothstep(0.,.22,u));
-    c=lerp(c,input.core,smoothstep(.18,.43,u));
-    c=lerp(c,input.light,smoothstep(.40,.65,u));
+    float3 c=lerp(input.shade.rgb,input.under.rgb,smoothstep(0.,.22,u));
+    c=lerp(c,input.core.rgb,smoothstep(.18,.43,u));
+    c=lerp(c,input.light.rgb,smoothstep(.40,.65,u));
     c=lerp(c,input.flare.rgb,smoothstep(.62,.84,u));
-    return lerp(c,input.glint,smoothstep(.82,1.,u));
+    return lerp(c,input.glint.rgb,smoothstep(.82,1.,u));
 }
 // Both layers sample the same anchored sprite space, using separate material motion.
 float4 surface(float style,float2 q,float t,float2 local,float2 p,bool body,float value,float lite){
@@ -192,8 +212,38 @@ float fabric(float3 src,float hue){
     float3 chroma=(src-low)/max(diff,.0001);
     return (1.-smoothstep(.32,.87,peak(abs(chroma-key)))) * smoothstep(.045,.2,diff);
 }
+// Signed distance for all 8 split patterns (negative = Zone A, positive = Zone B, 0 = glowing seam)
+float splitDist(float mode,float2 sc,float ang,float off,float t,float energy){
+    float2 dir=float2(cos(ang),sin(ang)), perp=float2(-dir.y,dir.x);
+    float u=dot(sc,dir), v=dot(sc,perp);
+    if(mode<1.5)return u-off; // 1: Linear (any angle + ratio via off)
+    if(mode<2.5)return u-off+sin(v*5.2-t*2.4+energy*2.5)*.16; // 2: Animated wave erosion
+    if(mode<3.5)return length(sc)-(.58+off*.42); // 3: Radial core/rim
+    if(mode<4.5){ // 4: Band / 3-part sash (Zone B stripe across center, thickness & position via off)
+        float halfW=.26+abs(off)*.22;
+        return halfW-abs(u-off*.55);
+    }
+    if(mode<5.5){ // 5: Cross / 4-quadrant checkerboard
+        float ax=u-off*.65, ay=v;
+        return (ax*ay>=0.?1.:-1.)*min(abs(ax),abs(ay));
+    }
+    if(mode<6.5){ // 6: Diamond / Harlequin grid (density responds to off)
+        float freq=1.8+sat((off+1.1)/2.2)*2.2;
+        float2 g=abs(frac(float2(u,v)*freq)-.5)*2.;
+        return (g.x+g.y-1.)*.35;
+    }
+    if(mode<7.5){ // 7: Jagged lightning zigzag split
+        float zz=(abs(frac(v*2.1)-.5)*4.-1.)*.22;
+        return u-off+zz;
+    }
+    // 8: Organic ink-blotch / corruption patches (off controls Zone B coverage ratio from ~10% to ~90%)
+    float n1=sin(u*3.7+v*2.3+t*.6)*.5+.5;
+    float n2=cos(u*2.1-v*4.3-t*.45)*.5+.5;
+    float field=energy*.55+n1*.25+n2*.20;
+    return field-(.50-off*.36);
+}
 float4 psMain(Varying input) : SV_Target {
-    float4 src=atlas.Sample(atlasSampler,input.uv);
+    float4 src=atlas.Sample(atlasSampler,input.uv.xy);
     float a=sat(src.a*input.vertex.a);
     if(role==9.){
         // The eye mask supplies coverage and animation, including blink/fade.
@@ -220,7 +270,7 @@ float4 psMain(Varying input) : SV_Target {
     float t=input.ribbon.z;
     // Anchor the stream to the character across cel changes. Atlas space keeps it
     // continuous across the independently animated silk strips and small HUD sprites.
-    float2 p=input.uv*atlasSize();
+    float2 p=input.uv.xy*atlasSize();
     // Spear ribbons have only position and vertex colour. Canvas art uses
     // LoadOrtho, including solid shock waves with no varying UV. A fixed
     // canvas coordinate also keeps the flow steady across animated cells.
@@ -308,11 +358,11 @@ float4 psMain(Varying input) : SV_Target {
             // The 2.1.1 dark disk uses 11 columns by 12 rows. Refraction,
             // absorption, jets and foreground actors are separate passes.
             disk=true;
-            u=.48*smoothstep(.015,.48,length(frac(input.uv*float2(11.,12.))-.5));
+            u=.48*smoothstep(.015,.48,length(frac(input.uv.xy*float2(11.,12.))-.5));
         }else if(role==23.){
             // Full-frame vortex sprites, never a packed animation page.
             radial=true;
-            u=.58*smoothstep(.02,.50,length(input.uv-.5))+.40*detail;
+            u=.58*smoothstep(.02,.50,length(input.uv.xy-.5))+.40*detail;
         }
         if(disk){
             heat=.07;
@@ -331,11 +381,29 @@ float4 psMain(Varying input) : SV_Target {
             float shine=smoothstep(.86,1.,density)*smoothstep(.78,1.,detail);
             float inside=smoothstep(.48,.90,density)*(1.-.88*shine);
             float outside=1.-smoothstep(.36,.73,density);
-            dye=lerp(dye,input.light,.62*outside);
-            dye=lerp(dye,input.shade,.76*inside);
+            dye=lerp(dye,input.light.rgb,.62*outside);
+            dye=lerp(dye,input.shade.rgb,.76*inside);
         }
         dye*=max(.55,1.+motion*.18+.10*streak);
-        dye=lerp(dye,input.glint,sat(highlight*.65));
+        dye=lerp(dye,input.glint.rgb,sat(highlight*.65));
+        float mSplitMode=floor(input.shade.a*255.+.5);
+        [branch] if(mSplitMode>.5 && input.splitGlint.a>.5){
+            float2 sc=input.ribbon.xy;
+            float ang=input.core.a*6.2831853;
+            float off=(input.light.a*2.-1.)*1.2;
+            float d=splitDist(mSplitMode,sc,ang,off,t,energy);
+            float soft=max(.01,input.glint.a*.85);
+            float sm=smoothstep(-soft,soft,d);
+            float3 dyeB=lerp(input.splitShade.rgb,input.splitCore.rgb,smoothstep(.02,.43,u));
+            dyeB=lerp(dyeB,input.splitLight.rgb,smoothstep(.40,.72,u));
+            dyeB=lerp(dyeB,input.splitGlint.rgb,smoothstep(.78,1.,u));
+            dye=lerp(dye,dyeB,sm);
+            if(input.splitShade.a>.01){
+                float sw=.028+input.splitShade.a*.06;
+                float seam=exp(-pow(d/sw,2.))*input.splitShade.a;
+                dye=lerp(dye,lerp(input.glint.rgb,input.splitGlint.rgb,.5),sat(seam));
+            }
+        }
         if(outlined)dye=lerp(dye,input.accent.rgb,contour);
         if(additive)a*=value*max(.13,v);
         return float4(dye*a,additive?0.:a);
@@ -352,20 +420,20 @@ float4 psMain(Varying input) : SV_Target {
     else if(hud)power=(.12+.48*energy+.63*value)*(.43+.57*sqrt(value));
     if(mask)power*=.46;
     if(badge || icon)power=.06+.61*tone+.27*energy+.09*streak;
-    float3 dye=lerp(input.shade,input.core,sat(power*1.64));
-    dye=lerp(dye,input.light,sat((power-.61)*1.95+streak*.25));
+    float3 dye=lerp(input.shade.rgb,input.core.rgb,sat(power*1.64));
+    dye=lerp(dye,input.light.rgb,sat((power-.61)*1.95+streak*.25));
     if(mapping==3.){
-        dye=lerp(input.shade,input.under.rgb,smoothstep(.02,.28,power));
-        dye=lerp(dye,input.core,smoothstep(.22,.53,power));
-        dye=lerp(dye,input.light,smoothstep(.44,.75,power));
+        dye=lerp(input.shade.rgb,input.under.rgb,smoothstep(.02,.28,power));
+        dye=lerp(dye,input.core.rgb,smoothstep(.22,.53,power));
+        dye=lerp(dye,input.light.rgb,smoothstep(.44,.75,power));
         dye=lerp(dye,input.flare.rgb,smoothstep(.68,.91,power));
-        dye=lerp(dye,input.glint,smoothstep(.84,1.1,power));
+        dye=lerp(dye,input.glint.rgb,smoothstep(.84,1.1,power));
     }
     // Sample only inside the existing silhouette. No expanded quads, readbacks
     // or outlines on the exterior of packed sprites.
     if(lite<.5 && !skin){
         float rim=insideEdge(input,src.a,1.15);
-        dye=lerp(dye,input.light,rim);
+        dye=lerp(dye,input.light.rgb,rim);
         star=max(star,sat(rim*1.45-.65));
     }
     float hot=max(star,sat(streak*2.-1.2));
@@ -375,8 +443,8 @@ float4 psMain(Varying input) : SV_Target {
     if(mask)hot*=.4;
     if(eye){
         // The HUD cutout contains both a dark shell and the white eye pair.
-        dye=lerp(input.shade,input.core,.35*sampleA.w);
-        dye=lerp(dye,input.light,smoothstep(.14,.73,value));
+        dye=lerp(input.shade.rgb,input.core.rgb,.35*sampleA.w);
+        dye=lerp(dye,input.light.rgb,smoothstep(.14,.73,value));
         hot=smoothstep(.61,.94,value);
     }
     if(mapping==1. || mapping==2.){
@@ -389,15 +457,15 @@ float4 psMain(Varying input) : SV_Target {
         if(eye)lum=.1+.9*smoothstep(.14,.73,value);
         dye=hue*(.12+.88*lum);
         dye=lerp(dye,lerp(hue,1.0,.65),sat(hot));
-    }else dye=lerp(dye,input.glint,sat(hot));
+    }else dye=lerp(dye,input.glint.rgb,sat(hot));
     if(skin){
         // A dark area with dark, opaque neighbours can carry a dim current.
         // Thin outlines next to a lighter face or transparency stay sharp.
         float dark=0.;
         if(lite<.5){
-            float2 x=ddx(input.uv)*2.1,y=ddy(input.uv)*2.1;
-            float4 l=atlas.Sample(atlasSampler,input.uv-x),r=atlas.Sample(atlasSampler,input.uv+x);
-            float4 b=atlas.Sample(atlasSampler,input.uv-y),u=atlas.Sample(atlasSampler,input.uv+y);
+            float2 x=ddx(input.uv.xy)*2.1,y=ddy(input.uv.xy)*2.1;
+            float4 l=atlas.Sample(atlasSampler,input.uv.xy-x),r=atlas.Sample(atlasSampler,input.uv.xy+x);
+            float4 b=atlas.Sample(atlasSampler,input.uv.xy-y),u=atlas.Sample(atlasSampler,input.uv.xy+y);
             float nearLight=peak(max(max(l.rgb,r.rgb),max(b.rgb,u.rgb)));
             float coverage=min(min(l.a,r.a),min(b.a,u.a));
             dark=coverage*(1.-smoothstep(.06,.32,nearLight));
@@ -413,6 +481,42 @@ float4 psMain(Varying input) : SV_Target {
     // ToolHudIcon supplies white when usable and 32% grey otherwise.
     // Scale the finished colour, including highlights, without changing alpha.
     if(body){
+        float bSplitMode=floor(input.shade.a*255.+.5);
+        [branch] if(bSplitMode>.5 && !critical){
+            float curve=(input.splitLight.a*2.-1.)*.38;
+            float2 sc=float2(input.uv.z+curve*input.uv.w*input.uv.w,input.uv.w);
+            float ang=input.core.a*6.2831853;
+            float off=(input.light.a*2.-1.)*1.1;
+            float d=splitDist(bSplitMode,sc,ang,off,t,energy);
+            float soft=max(.008,input.glint.a*.85);
+            float sm=smoothstep(-soft,soft,d);
+            float styleB=floor(input.splitCore.a*255.+.5);
+            float eB=energy, sB=streak, stB=star;
+            [branch] if(abs(styleB-style)>.5){
+                float4 sampB=surface(styleB,q,t,input.ribbon.xy,p,true,value,lite);
+                eB=sampB.x; sB=sampB.y*details; stB=sampB.z*details;
+            }
+            float pB=(.11+.61*eB+.23*value+.22*sB)*(.30+.70*smoothstep(.035,.39,value));
+            if(skin)pB=.05+.69*tone+.28*eB+.15*sB;
+            float3 dyeB=lerp(input.splitShade.rgb,input.splitCore.rgb,sat(pB*1.64));
+            dyeB=lerp(dyeB,input.splitLight.rgb,sat((pB-.61)*1.95+sB*.25));
+            float hotB=max(stB,sat(sB*2.-1.2));
+            dyeB=lerp(dyeB,input.splitGlint.rgb,sat(hotB));
+            if(skin){
+                float wSkin=smoothstep(.025,.22,tone);
+                float shSkin=smoothstep(.64,1.,tone);
+                float3 detB=lerp(src.rgb,dyeB,.86);
+                detB*=.61+.55*tone;
+                detB=lerp(detB,src.rgb,.42*shSkin);
+                dyeB=lerp(lerp(src.rgb,dyeB,.45),detB,wSkin);
+            }
+            dye=lerp(dye,dyeB,sm);
+            if(input.splitShade.a>.01){
+                float sw=.024+input.splitShade.a*.055;
+                float seam=exp(-pow(d/sw,2.))*input.splitShade.a*(.85+.15*sin(t*6.+sc.y*8.));
+                dye=lerp(dye,lerp(input.glint.rgb,input.splitGlint.rgb,.5),sat(seam));
+            }
+        }
         if(critical){
             float heat=sat(.08+energy*.70+value*.26+streak*.4);
             float3 flame=lerp(float3(.105,.004,.04),float3(1.,.018,.06),smoothstep(.05,.59,heat));
@@ -420,7 +524,7 @@ float4 psMain(Varying input) : SV_Target {
             flame=lerp(flame,float3(1.,.95,.78),sat(hot));
             dye=lerp(dye,flame,.91*(skin?smoothstep(.03,.22,tone)*(1.-.63*smoothstep(.77,.99,tone)):1.));
         }
-        dye=lerp(dye,lerp(input.glint,1.,.46),pulse*.68);
+        dye=lerp(dye,lerp(input.glint.rgb,1.,.46),pulse*.68);
         if(input.mix.z>.5){
             float3 original=src.rgb*(skin?input.vertex.rgb:float3(1.,1.,1.));
             dye=lerp(original,dye,fabric(src.rgb,input.mix.w));

@@ -18,6 +18,8 @@
   <ItemGroup>
     <Compile Include="src\*.cs"/>
     <EmbeddedResource Include="assets\starcolor.bundle" LogicalName="starcolor.bundle"/>
+    <EmbeddedResource Include="assets\astral.bundle" LogicalName="astral.bundle"/>
+    <EmbeddedResource Include="assets\astral\*.png" LogicalName="astral.%(Filename)%(Extension)"/>
     <EmbeddedResource Include="assets\editor.png" LogicalName="editor.png"/>
     <EmbeddedResource Include="assets\current.png" LogicalName="starcolor.png"/>
     <_Game Include="mscorlib;netstandard;System;System.Core;Assembly-CSharp;Assembly-CSharp-firstpass;PlayMaker;TeamCherry.TK2D;TeamCherry.Localization;TeamCherry.SharedUtils;UnityEngine;UnityEngine.CoreModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.Physics2DModule;UnityEngine.InputLegacyModule;UnityEngine.AssetBundleModule;UnityEngine.IMGUIModule;UnityEngine.ParticleSystemModule;UnityEngine.ImageConversionModule;UnityEngine.TextRenderingModule;Unity.ResourceManager;Unity.Addressables;Unity.InputSystem"/>

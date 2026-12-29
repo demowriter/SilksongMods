@@ -2,6 +2,7 @@
 /.build/
 /.venv/
 /assets/starcolor.bundle
+/assets/astral.bundle
 /.vs/
 /.idea/
 /*.local

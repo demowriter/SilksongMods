@@ -11,22 +11,20 @@ import lz4.block
 import UnityPy
 
 HERE = Path(__file__).resolve().parent
-ASSET = "assets/starcolor.shader"
-NAME = "StarColor/Flow"
 LAYOUT = ["a83488b096acf7bbb7e17c53dffb3b465df1d9dcff071ef08ab19d8848e208cb", "f7962562a240a45dca1755362f80a006c9beaa38db6da830bfc95c6d9648bfae"]
 
 
-def compile_stage(fxc, vertex):
+def compile_stage(fxc, vertex, source):
     with tempfile.TemporaryDirectory() as folder:
         target = Path(folder) / "stage.bin"
         mode = ["/D", "VERTEX", "/T", "vs_4_0", "/E", "vsMain"] if vertex else [
             "/T", "ps_4_0", "/E", "psMain"]
         subprocess.run([fxc, "/nologo", "/O3", "/Qstrip_reflect", "/Qstrip_debug",
-                        *mode, "/Fo", str(target), "Flow.hlsl"], cwd=HERE, check=True)
+                        *mode, "/Fo", str(target), source], cwd=HERE, check=True)
         return target.read_bytes()
 
 
-def program(tree, dxbc):
+def program(tree, dxbc, name):
     # The two new stages share the native position/colour/UV streams, flash
     # constants, clocks, sprite flip, matrices and three texture slots. Retain
     # only the binding records and input layout. Remove all player GPU code.
@@ -76,13 +74,15 @@ def program(tree, dxbc):
     packed = lz4.block.compress(data, store_size=False)
     tree.update(compressedBlob=list(packed), compressedLengths=[[len(packed)]],
                 decompressedLengths=[[len(data)]], m_Dependencies=[])
-    shader.update(m_Name=NAME, m_FallbackName="", m_CustomEditorName="")
+    shader.update(m_Name=name, m_FallbackName="", m_CustomEditorName="")
     for i, word in enumerate(struct.unpack("<4I", sha256(data).digest()[:16])):
         tree["m_AssetGUID"][f"data[{i}]"] = word
     return data
 
 
-def build(game, fxc):
+def build(game, fxc, key, source):
+    path_id = f"assets/{key}.shader"
+    name = f"StarColor/{source}"
     UnityPy.config.FALLBACK_UNITY_VERSION = "6000.0.61f1"
     path = game / "Hollow Knight Silksong_Data/StreamingAssets/aa/StandaloneWindows64/shaders_assets_all.bundle"
     env = UnityPy.load(str(path))
@@ -93,14 +93,14 @@ def build(game, fxc):
                 break
     else:
         raise ValueError("Missing Windows sprite layout")
-    data = program(tree, [compile_stage(fxc, v) for v in (True, False)])
+    data = program(tree, [compile_stage(fxc, v, source + ".hlsl") for v in (True, False)], name)
     item.save_typetree(tree)
     asset = item.assets_file
     bundle, = (o for o in asset.objects.values() if o.type.name == "AssetBundle")
     meta = bundle.read_typetree()
     ref = dict(m_FileID=0, m_PathID=item.path_id)
-    meta.update(m_Name="starcolor", m_AssetBundleName="starcolor", m_Dependencies=[],
-                m_PreloadTable=[ref], m_Container=[(ASSET, dict(preloadIndex=0, preloadSize=1, asset=ref))])
+    meta.update(m_Name=key, m_AssetBundleName=key, m_Dependencies=[],
+                m_PreloadTable=[ref], m_Container=[(path_id, dict(preloadIndex=0, preloadSize=1, asset=ref))])
     bundle.save_typetree(meta)
     asset.objects = {o.path_id: o for o in (bundle, item)}
     asset.externals.clear()
@@ -109,9 +109,9 @@ def build(game, fxc):
     result = env.file.save(packer="lz4")
     check = UnityPy.load(result)
     assert sorted(obj.type.name for obj in check.objects) == ["AssetBundle", "Shader"]
-    assert check.container[ASSET].read_typetree()["m_ParsedForm"]["m_Name"] == NAME
+    assert check.container[path_id].read_typetree()["m_ParsedForm"]["m_Name"] == name
     assert all(int(a._m_target_platform) == 19 and not a.externals for a in check.assets)
-    target = HERE.parent / "assets/starcolor.bundle"
+    target = HERE.parent / f"assets/{key}.bundle"
     target.write_bytes(result)
     print("Built", target, len(result), "bytes")
 
@@ -122,4 +122,5 @@ if __name__ == "__main__":
     parser.add_argument("--fxc", type=Path)
     args = parser.parse_args()
     kit = Path(os.environ["ProgramFiles(x86)"]) / "Windows Kits/10/bin"
-    build(args.game, args.fxc or sorted(kit.glob("*/x64/fxc.exe"))[-1])
+    for key, source in (("starcolor", "Flow"), ("astral", "Astral")):
+        build(args.game, args.fxc or sorted(kit.glob("*/x64/fxc.exe"))[-1], key, source)

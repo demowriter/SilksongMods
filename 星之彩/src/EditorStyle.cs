@@ -44,11 +44,11 @@ namespace StarColor
             return Click(r);
         }
         bool Navigation(int i,int key){
-            int x=141+81*i;var r=new Rect(x,5,77,45);
+            int x=136+67*i;var r=new Rect(x,5,65,45);
             bool on=tab==key;
-            if(Hover(r))Box(x,10,77,32,7,Panel);
-            Text(x,4,77,44,(en?EnglishTabs:Tabs)[key],14,on?Lilac:Muted,true,on);
-            if(on)Box(x+15,50,47,3,1.5f,Lilac);
+            if(Hover(r))Box(x,10,65,32,7,Panel);
+            Text(x,4,65,44,(en?EnglishTabs:Tabs)[key],13,on?Lilac:Muted,true,on);
+            if(on)Box(x+12,50,41,3,1.5f,Lilac);
             return Click(r);
         }
         static readonly Color32 Track=new Color32(22,27,46,255), MintBase=new Color32(32,64,75,255);

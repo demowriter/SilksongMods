@@ -11,6 +11,7 @@ static class PaletteTests
         checks++;
     }
     static void Main(){
+        AstralTests.Run();
         var s=new Palette();
         Require(!s.Enabled && s.Common==Palette.Off && s.Crest==null,"defaults");
         Require(Palette.Presets.Length==12 && Palette.Presets.Select(x=>x[5]).Distinct().Count()==8,"catalogue");
@@ -118,6 +119,13 @@ static class PaletteTests
             lines[0]="StarColor 1";lines[1]="0,1,1";lines[2]=lines[14]=Palette.Encode(card);
             File.WriteAllLines(path,lines);
             var migrated=Palette.Read(path);
+            Require(migrated.Fx.SplitMode==0 && migrated.Fx.AuraMask==0,"legacy fx defaults");
+            p.Fx.SplitMode=FxConfig.SplitLinear;p.Fx.SplitAngle=45;p.Fx.SplitOffset=-15;p.Fx.SplitSoftness=12;
+            p.Fx.SplitSeam=50;p.Fx.SplitWorldLock=true;p.Fx.SplitApplyMoves=true;p.Fx.ApplyZoneBPreset(2);
+            p.Fx.AuraMask=FxConfig.AuraDrip|FxConfig.AuraFlame;p.Fx.AuraIntensity=140;p.Fx.AuraScale=110;
+            p.Save(path);
+            var reloaded=Palette.Read(path);
+            Require(reloaded.Fx.Serialize()==p.Fx.Serialize(),"fx roundtrip");
             Require(migrated.Current.Length==Palette.Full && migrated.Current[Palette.Offset(7)+1]==0x234567 &&
                 migrated.Resolve("VoidCrest",true,false).SequenceEqual(migrated.Current) && migrated.Language==0,"legacy upgrade");
             File.WriteAllText(path,"corrupt");
