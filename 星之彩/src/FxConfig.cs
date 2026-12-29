@@ -3,6 +3,31 @@ using System.Globalization;
 
 namespace StarColor
 {
+    internal sealed class AstralPaint
+    {
+        // -1 follows the hero. RGB and surface inheritance are independent.
+        internal int[] Colors;
+        internal int Style = -1, Speed = -1, Glow = -1;
+
+        internal int Color(int stop, int[] hero) =>
+            Colors != null ? Colors[stop] : hero[Palette.ReadAt(hero, Palette.Hero) + 1 + stop];
+
+        internal void CopyColors(int[] values, int offset)
+        {
+            if (Colors == null) Colors = new int[4];
+            Array.Copy(values, offset + 1, Colors, 0, 4);
+        }
+
+        internal void Reset()
+        {
+            Colors = null;
+            Style = Speed = Glow = -1;
+        }
+
+        internal string Encode() => $",{Style},{Speed},{Glow}," +
+            (Colors == null ? "-1,-1,-1,-1" : string.Join(",", Colors));
+    }
+
     /// <summary>
     /// Extended visual effects settings for StarColor 1.2+:
     /// 1) Dual-zone Split Rendering (linear angle / wave erosion / radial core-rim + seam glow + independent zone-B palette & material)
@@ -33,8 +58,17 @@ namespace StarColor
         internal const int AuraWings = 1 << 6;      // 幻光双翼（分块时左右翼各取主/副区色）
         internal const int AuraHalo = 1 << 7;       // 星辉光环
         internal const int AuraTrail = 1 << 8;      // 丝滑拖尾光效
-        internal const int AuraAllMask = 511;
-        internal const int AstralMask = AuraWings | AuraHalo | AuraTrail;
+        internal const int AuraEye = 1 << 9;
+        internal const int AuraSigil = 1 << 10;
+        internal const int AuraAllMask = (1 << 11) - 1;
+        internal const int AstralMask = AuraWings | AuraHalo | AuraEye | AuraTrail;
+        // Rows 1..5 correspond to the attachment rows of the GPU palette.
+        internal const int WingRow=1, HaloRow=2, EyeRow=3, TrailRow=4, SigilRow=5;
+        internal static readonly int[] Pieces = { AuraWings, AuraHalo, AuraEye, AuraTrail, AuraSigil };
+        internal readonly AstralPaint[] Paint = {
+            new AstralPaint(), new AstralPaint(), new AstralPaint(), new AstralPaint(), new AstralPaint()
+        };
+        internal int Sigil, SigilSize = 100, SigilOpacity = 60;
 
         // Built-in quick Zone-B swatches (index 0 = Pure Black, 1 = Pure White, 2..9 = vibrant themes)
         internal static readonly string[] ZoneBNamesZh = { "玄黑", "圣白", "血焰", "霜月", "紫霆", "鎏金", "碧潮", "绯樱" };
@@ -73,14 +107,14 @@ namespace StarColor
         internal void EquipAstral()
         {
             AuraActionBoost = true;
-            AuraMask = AstralMask;
+            AuraMask = AstralMask | AuraSigil;
             AuraIntensity = AuraScale = 100;
             SplitMode = SplitOff;
         }
 
         internal int[] CurrentZoneB => ZoneBSwatches[Math.Max(0, Math.Min(ZoneBSwatches.Length - 1, SplitZoneB))];
 
-        internal FxConfig Clone() => (FxConfig)MemberwiseClone();
+        internal FxConfig Clone() => Parse(Serialize());
 
         internal void ApplyZoneBPreset(int idx)
         {
@@ -103,13 +137,17 @@ namespace StarColor
             AuraIntensity = 100;
             AuraScale = 100;
             AuraActionBoost = true;
+            Sigil = 0; SigilSize = 100; SigilOpacity = 60;
+            foreach (var paint in Paint) paint.Reset();
         }
 
         internal string Serialize()
         {
-            return $"#FX:{SplitMode},{SplitAngle},{SplitOffset},{SplitSoftness},{SplitSeam}," +
+            string line = $"#FX:{SplitMode},{SplitAngle},{SplitOffset},{SplitSoftness},{SplitSeam}," +
                    $"{(SplitWorldLock ? 1 : 0)},{(SplitApplyMoves ? 1 : 0)},{SplitZoneB},{SplitZoneBStyle}," +
-                   $"{AuraMask},{AuraIntensity},{AuraScale},{(AuraActionBoost ? 1 : 0)},1";
+                   $"{AuraMask},{AuraIntensity},{AuraScale},{(AuraActionBoost ? 1 : 0)},1,{Sigil},{SigilSize},{SigilOpacity}";
+            foreach (var paint in Paint) line += paint.Encode();
+            return line;
         }
 
         internal static FxConfig Parse(string line)
@@ -132,11 +170,28 @@ namespace StarColor
             fx.SplitApplyMoves = Read(6, 0, 0, 1) == 1;
             fx.SplitZoneB = Read(7, 0, 0, ZoneBSwatches.Length - 1);
             fx.SplitZoneBStyle = Read(8, 0, 0, 7);
-            fx.AuraMask = Read(9, 0, 0, AuraAllMask);
+            bool legacy = parts.Length < 17;
+            fx.AuraMask = Read(9, 0, 0, legacy ? 511 : AuraAllMask);
+            if (legacy && (fx.AuraMask & AuraHalo) != 0) fx.AuraMask |= AuraEye;
             fx.AuraIntensity = Read(10, 100, 20, 200);
             fx.AuraScale = Read(11, 100, 50, 200);
             fx.AuraActionBoost = Read(12, 1, 0, 1) == 1;
             // Field 13 is reserved for the retired style switch.
+            if (legacy) return fx;
+            fx.Sigil = Read(14,0,0,3);
+            fx.SigilSize = Read(15,100,65,155);
+            fx.SigilOpacity = Read(16,60,10,100);
+            int cursor = 17;
+            foreach (var paint in fx.Paint) {
+                if (parts.Length < cursor+7) break;
+                paint.Style = Read(cursor++,-1,-1,7);
+                int speed = Read(cursor++,-1,-1,200);
+                paint.Speed = speed < 20 ? -1 : speed;
+                paint.Glow = Read(cursor++,-1,-1,200);
+                int[] colors = new int[4];
+                for (int i=0; i<4; i++) colors[i] = Read(cursor++,-1,-1,0xffffff);
+                if (Array.IndexOf(colors,-1) < 0) paint.Colors = colors;
+            }
             return fx;
         }
     }

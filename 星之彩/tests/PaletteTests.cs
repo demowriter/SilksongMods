@@ -123,6 +123,10 @@ static class PaletteTests
             p.Fx.SplitMode=FxConfig.SplitLinear;p.Fx.SplitAngle=45;p.Fx.SplitOffset=-15;p.Fx.SplitSoftness=12;
             p.Fx.SplitSeam=50;p.Fx.SplitWorldLock=true;p.Fx.SplitApplyMoves=true;p.Fx.ApplyZoneBPreset(2);
             p.Fx.AuraMask=FxConfig.AuraDrip|FxConfig.AuraFlame;p.Fx.AuraIntensity=140;p.Fx.AuraScale=110;
+            p.Fx.Paint[FxConfig.WingRow-1].CopyColors(Palette.Presets[7],0);
+            p.Fx.Paint[FxConfig.EyeRow-1].Style=4;
+            p.Fx.Paint[FxConfig.HaloRow-1].Glow=83;
+            p.Fx.Sigil=2; p.Fx.SigilSize=116; p.Fx.SigilOpacity=71;
             p.Save(path);
             var reloaded=Palette.Read(path);
             Require(reloaded.Fx.Serialize()==p.Fx.Serialize(),"fx roundtrip");

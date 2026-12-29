@@ -9,7 +9,7 @@ namespace StarColor
         const int Capacity = 64;
         struct Point { internal float X, Y, Time; }
         readonly Point[] points = new Point[Capacity];
-        internal readonly AstralStrip Strip = new AstralStrip(1, Capacity - 1);
+        internal readonly AstralStrip Strip = new AstralStrip(1, Capacity - 1) { Row=FxConfig.TrailRow };
         int first, count;
         float time;
         public void Clear() { first = count = Strip.Count = 0; time = 0; }

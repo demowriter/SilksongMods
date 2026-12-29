@@ -1,3 +1,9 @@
+## 1.2.3
+
+- Separate switches, colors and animated surfaces for Six Wings, Crown, Oracle Eye, Astral Rift and background sigils. Each piece can follow the hero or use its own palette, rate and glow.
+- Added four background sigils and three visual preview poses. The idle seal opens during charge and pulses on a confirmed charged slash.
+- Existing crown users keep their eye. New sigils are opt-in for existing configurations.
+
 ## 1.2.2
 
 - Retired Classic styling. Existing FX selections carry over to Astral.

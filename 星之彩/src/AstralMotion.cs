@@ -19,7 +19,7 @@ namespace StarColor
         internal readonly AstralVertex[] Vertices;
         internal readonly int[] Indices;
         readonly int stepsPerStrip;
-        internal int Count;
+        internal int Count, Row;
         internal int IndexCount => Count == 0 ? 0 : stepsPerStrip == 1 ? Count / 4 * 6 : Count == Vertices.Length ?
             Indices.Length : (Count / 2 - 1) * 6;
         internal AstralStrip(int strips, int steps)
@@ -41,7 +41,8 @@ namespace StarColor
         internal void Pair(float x, float y, float dx, float dy, float u, float bottom, float top,
                            float zone, float pulse, float span, float alpha)
         {
-            var v = new AstralVertex { X = x - dx, Y = y - dy, Z = 0, U = u, V = bottom, Zone = Unit(zone),
+            // Z is a palette row tag inside the mesh bounds, removed before projection.
+            var v = new AstralVertex { X = x - dx, Y = y - dy, Z = Row * .0005f, U = u, V = bottom, Zone = Unit(zone),
                 Energy = Unit(pulse), Span = Unit(span), Opacity = Unit(alpha) };
             Vertices[Count++] = v;
             v.X = x + dx; v.Y = y + dy; v.V = top;
@@ -60,22 +61,33 @@ namespace StarColor
 
     internal struct AstralPose
     {
+        internal int Preview;
         internal float X, Y, Vx, Vy, Top, Hit;
-        internal bool Air, Jump2, Dash, Strike, Cast, Charge, Full, Critical, Mirrored;
+        internal bool Air, Jump2, Dash, Strike, Cast, Charge, Charged, Heavy, Full, Critical, Mirrored;
     }
 
     internal sealed class AstralMotion
     {
         const int Steps = 18, Jewels = 8;
-        internal readonly AstralStrip Wings = new AstralStrip(6, Steps);
-        internal readonly AstralStrip Crown = new AstralStrip(1, 1);
-        internal readonly AstralStrip Eye = new AstralStrip(1, 12);
-        internal readonly AstralStrip Sparks = new AstralStrip(1 + Jewels + 6 * 3 + 5, 1);
+        internal readonly AstralStrip Wings = new AstralStrip(6, Steps) { Row=FxConfig.WingRow };
+        internal readonly AstralStrip Crown = new AstralStrip(1, 1) { Row=FxConfig.HaloRow };
+        internal readonly AstralStrip Eye = new AstralStrip(1, 12) { Row=FxConfig.EyeRow };
+        internal readonly AstralStrip Seal = new AstralStrip(1, 1) { Row=FxConfig.EyeRow };
+        internal readonly AstralStrip Sigil = new AstralStrip(2, 1) { Row=FxConfig.SigilRow };
+        internal readonly AstralStrip Sparks = new AstralStrip(1 + Jewels + 6 * 3 + 5 + 10, 1);
         internal readonly AstralWake Wake = new AstralWake();
         internal float Open { get; private set; }
         internal float Energy { get; private set; }
         float time, lean, lift, fold, burst, sweep, ringAngle, scale, strength, height;
-        bool lastJump, lastDash, lastCast, lastStrike, lastCharge;
+        bool lastJump, lastDash, lastCast, lastStrike;
+        float chargeTime, release, focus, orbit;
+        int preview;
+        internal float Impact { get; private set; }
+        internal void ResetAction()
+        {
+            chargeTime = release = focus = Impact = Open = Energy = burst = height = 0;
+            lastJump = lastDash = lastCast = lastStrike = false;
+        }
         float left, right;
         static float Ease(float from, float to, float rate, float dt) =>
             from + (to - from) * (1f - (float)Exp(-rate * dt));
@@ -86,16 +98,27 @@ namespace StarColor
             time += dt;
             scale = fx.AuraScale * .01f;
             strength = fx.AuraIntensity * .01f;
-            bool linked = fx.AuraActionBoost;
+            if (preview!=pose.Preview) {
+                ResetAction();
+                preview=pose.Preview;
+            }
+            if (preview!=0) {
+                pose.Charged=preview==1;
+                pose.Heavy=preview==2;
+                pose.Dash=pose.Strike=pose.Cast=pose.Charge=false;
+                pose.Air=pose.Jump2=pose.Critical=pose.Full=false;
+                pose.Vx=pose.Vy=pose.Hit=0;
+            }
+            bool linked = fx.AuraActionBoost || preview!=0;
             bool full = linked && pose.Full, critical = linked && pose.Critical;
             bool dash = linked && pose.Dash;
             if (!linked) burst = 0;
-            else if (pose.Jump2 && !lastJump || pose.Cast && !lastCast || !pose.Charge && lastCharge)
+            else if (pose.Jump2 && !lastJump || pose.Cast && !lastCast || pose.Heavy)
                 burst = 1f;
             else if (pose.Strike && !lastStrike || dash && !lastDash) burst = Max(burst, .54f);
             lastJump = pose.Jump2; lastDash = pose.Dash; lastCast = pose.Cast;
-            lastCharge = pose.Charge; lastStrike = pose.Strike;
-            float power = linked ? Max(burst, Max(pose.Hit, pose.Charge || pose.Cast ? .88f :
+            lastStrike = pose.Strike;
+            float power = linked ? Max(burst, Max(pose.Hit, pose.Charge || pose.Charged || pose.Cast ? .88f :
                 critical ? .75f : full ? .53f : dash ? .5f : 0)) : 0;
             Energy = Ease(Energy, power, power > Energy ? 48 : 7, dt);
             burst = Max(0, burst - 2.25f * dt);
@@ -106,18 +129,32 @@ namespace StarColor
             lift = Ease(lift, linked && pose.Air ? (pose.Vy > 0 ? 1f : .55f) : 0, 12, dt);
             sweep += dt * (1.65f + 2.15f * lift + move + Energy);
             ringAngle += dt * (.082f + Energy * .88f + (critical ? .45f : 0));
-            float eye = .22f + .09f * (float)Sin(time * 1.9f) + Energy * .98f + lift * .18f;
-            if (!linked) eye = .66f + .1f * (float)Sin(time * 2.3f);
-            Open = Ease(Open, Min(1, eye), eye > Open ? 24 : 5, dt);
-            if (height == 0) { height = pose.Top; Open = Min(1, eye); }
+            // The idle crown is a sealed jewel. Only an accepted nail art can
+            // trigger the impact. Cancelling a charge simply reseals it.
+            bool charging = linked && (pose.Charge || pose.Charged);
+            chargeTime = charging ? Min(1,chargeTime+dt) : 0;
+            release = preview==2 ? .45f : !linked ? 0 : pose.Heavy ? .56f : Max(0,release-dt);
+            Impact = Min(1, release*2.8f);
+            focus = Ease(focus, charging && release==0 ? 1 : 0, release>0 ? 36 : 8, dt);
+            float eye = release > .22f ? 1 : charging ?
+                (pose.Charged ? .92f : Min(.72f,Max(0,chargeTime-.08f)*1.95f)) :
+                linked && pose.Cast ? .8f : 0;
+            Open = Ease(Open, eye, eye > Open ? (release>0 ? 75 : 21) : 13, dt);
+            if (height == 0) height = pose.Top;
             height = Ease(height, pose.Top, 10, dt);
             bool split = fx.SplitMode != FxConfig.SplitOff;
             left = split && !fx.SplitWorldLock && pose.Mirrored ? 1 : 0;
             right = split ? 1 - left : 0;
-            Sparks.Count = 0;
-            if ((fx.AuraMask & FxConfig.AuraHalo) != 0) Astrolabe(critical);
-            if ((fx.AuraMask & FxConfig.AuraWings) != 0) FeatherFan();
+            Sparks.Count = Wings.Count = Eye.Count = Seal.Count = Crown.Count = Sigil.Count = 0;
+            if ((fx.AuraMask & FxConfig.AuraSigil) != 0) {
+                orbit += dt * (.078f + .54f * focus + 1.45f * Impact);
+                Background(fx);
+            }
+            if ((fx.AuraMask & FxConfig.AuraHalo) != 0) { Sparks.Row=FxConfig.HaloRow; Astrolabe(critical); }
+            if ((fx.AuraMask & FxConfig.AuraEye) != 0) { Sparks.Row=FxConfig.EyeRow; Oracle(); }
+            if ((fx.AuraMask & FxConfig.AuraWings) != 0) { Sparks.Row=FxConfig.WingRow; FeatherFan(); }
             if ((fx.AuraMask & FxConfig.AuraTrail) != 0) {
+                Sparks.Row=FxConfig.TrailRow;
                 Wake.Step(pose.X, pose.Y, dt, scale, strength, Energy, split);
                 WakeStars();
             }
@@ -158,7 +195,7 @@ namespace StarColor
                 float phase = sweep - .62f * blade;
                 float fan = (blade == 0 ? .49f : blade == 1 ? .10f : -.285f)
                     + lift * (.14f - .052f * blade) + Energy * (.115f - .086f * blade);
-                float span = (3.04f - .39f * blade) * scale * (1 + .13f * lift + .24f * Energy);
+                float span = (3.04f - .39f * blade) * scale * (1 + .13f * lift + .24f * Energy - .25f * focus + .26f * Impact);
                 float forward = Max(0, wind);
                 float width = span * (1 - fold * (.25f + .5f * forward));
                 float thick = span * (1 - .51f * fold);
@@ -226,15 +263,56 @@ namespace StarColor
                     Energy, (.52f + flicker * .47f) * halo, crystal ? .75f : .25f, .75f, .244f);
             }
 
-            // Contract the central aperture more than the tips of the lids.
-            Eye.Count = 0;
-            float wide = (.91f + .27f * Energy) * scale;
-            for (int i = 0; i <= 12; i++)
-            {
-                float u = i / 12f, x = u * 2 - 1;
-                float lid = .14f + .86f * Open + (1 - Open) * x * x * .45f;
-                Eye.Pair(x * wide, eyeY - .041f * scale * x * x, 0, .515f * wide * lid,
-                         u, .482f, 1, split, Energy, u, halo);
+        }
+
+        void Background(FxConfig fx)
+        {
+            float size = fx.SigilSize * .01f * scale;
+            float y = .31f + .06f * (float)Sin(time*1.15f);
+            float angle = fx.Sigil==1 ? orbit : fx.Sigil==2 ? .11f*(float)Sin(orbit*1.41f) : -orbit;
+            float a = fx.SigilOpacity*.01f * (.69f+.26f*focus+.56f*Impact) * (1-.43f*fold);
+            float r = size*(2.97f + .08f*(float)Sin(time*1.82f) - .41f*focus + .62f*Impact);
+            float u = (fx.Sigil & 1) == 0 ? .25f : .75f;
+            float v = fx.Sigil < 2 ? .75f : .25f;
+            float split = (left+right)*.5f;
+            Sigil.Quad(0,y,r,angle,split,Energy,a,u,v,.248f);
+            if (release>0) {
+                float life = release/.56f;
+                Sigil.Quad(0,y,size*(2.24f+2.53f*(1-life*life)),-angle,split,1,
+                           a*.8f*life*life,u,v,.248f);
+            }
+        }
+
+        void Oracle()
+        {
+            float split = (left+right)*.5f;
+            float alpha = Min(1,.56f+.44f*strength);
+            float y = height + (.48f + .21f*focus + .47f*Impact)*scale + .055f*(float)Sin(time*2.15f);
+            float reveal = Max(0,Min(1,(Open-.1f)*2.8f));
+            if (reveal < 1) {
+                float w = scale*(.94f+.04f*(float)Sin(time*1.85f)+.21f*focus);
+                Seal.Pair(-w,y,0,.39f*w,0,0,1,split,focus,0,(1-reveal)*alpha);
+                Seal.Pair(w,y,0,.39f*w,1,0,1,split,focus,1,(1-reveal)*alpha);
+                Sparks.Quad(0,y,scale*(.22f+.12f*focus),0,split,focus,(1-reveal)*.86f,.25f,.75f,.243f);
+            }
+            if (reveal > 0) {
+                float wide = (1.05f + .32f*Open + .51f*Impact)*scale;
+                for (int i=0; i<=12; i++) {
+                    float u = i/12f, x = u*2-1;
+                    float lid = .54f+.46f*Open + (1-Open)*x*x*.2f;
+                    Eye.Pair(x*wide,y-.041f*scale*x*x,0,.515f*wide*lid,
+                             u,.482f,1,split,Impact,u,reveal*alpha);
+                }
+            }
+            if (focus < .01f && release==0) return;
+            for(int i=0;i<8;i++) {
+                float f = release>0 ? 1-release/.56f : (time*1.56f+i*.216f)%1;
+                float theta = i*.78539816f + (release>0 ? .32f*f : time*.71f);
+                float radius = release>0 ? 1.04f+2.5f*f : 1.72f-1.33f*f;
+                float intensity = release>0 ? 1-f : focus*(float)Sin(f*PI);
+                float x = scale*radius*(float)Cos(theta);
+                float dy = scale*radius*.61f*(float)Sin(theta);
+                Sparks.Quad(x,y+dy,scale*(.12f+.18f*Impact),theta,split,Impact,intensity,.25f,.75f,.244f);
             }
         }
     }

@@ -10,7 +10,7 @@ namespace StarColor
     // different UV islands on the same page. No PNGs are needed at startup.
     internal static class AstralArt
     {
-        static Texture2D wings, ring, eye, sparks, particles;
+        static Texture2D wings, ring, eye, sparks, particles, seal, sigils;
         internal static Texture2D Sparks => Page(ref sparks, "astral.sparks.png");
         static bool preview;
         static int active;
@@ -32,6 +32,8 @@ namespace StarColor
         internal static Texture2D Get(int bit)
         {
             switch (bit) {
+                case FxConfig.AuraEye: return Page(ref seal, "astral.seal.png");
+                case FxConfig.AuraSigil: return Page(ref sigils, "astral.sigils.png");
                 case FxConfig.ParticleMask: return Page(ref particles, "astral.particles.png");
                 case FxConfig.AuraWings: return Page(ref wings, "astral.wings.png");
                 case FxConfig.AuraHalo: return Page(ref ring, "astral.ring.png");
@@ -60,7 +62,9 @@ namespace StarColor
             if ((mask & FxConfig.ParticleMask) == 0 && particles) { Object.Destroy(particles); particles = null; }
             if ((mask & FxConfig.AuraWings) == 0 && wings) { Object.Destroy(wings); wings = null; }
             if ((mask & FxConfig.AuraHalo) == 0 && ring) { Object.Destroy(ring); ring = null; }
-            if ((mask & (FxConfig.AuraTrail | FxConfig.AuraHalo)) == 0 && eye) { Object.Destroy(eye); eye = null; }
+            if ((mask & FxConfig.AuraEye) == 0 && seal) { Object.Destroy(seal); seal = null; }
+            if ((mask & FxConfig.AuraSigil) == 0 && sigils) { Object.Destroy(sigils); sigils = null; }
+            if ((mask & (FxConfig.AuraTrail | FxConfig.AuraEye)) == 0 && eye) { Object.Destroy(eye); eye = null; }
         }
     }
 
@@ -137,7 +141,8 @@ namespace StarColor
         AssetBundle bundle;
         Shader shader;
         int mask, frame = -1, scene;
-        Layer wings, ring, eye, wake, sparks;
+        Layer wings, ring, eye, wake, sparks, seal, sigil;
+        internal bool Heavy;
         Layer motes;
         AstralParticles particles;
         AstralEcho echoes;
@@ -151,6 +156,8 @@ namespace StarColor
 
         void ClearHistory()
         {
+            Heavy = false;
+            motion.ResetAction();
             motion.Wake.Clear();
             particles?.Clear();
             echoes?.Clear();
@@ -188,9 +195,19 @@ namespace StarColor
                     wings = new Layer(root, "SixWings", .021f, motion.Wings, shader, 0, AstralArt.Get(FxConfig.AuraWings), flow);
             }
             if ((changed & FxConfig.AuraHalo) != 0) {
-                ring?.Dispose(); eye?.Dispose(); ring = eye = null;
-                if ((next & FxConfig.AuraHalo) != 0) {
+                ring?.Dispose(); ring = null;
+                if ((next & FxConfig.AuraHalo) != 0)
                     ring = new Layer(root, "Crown", .032f, motion.Crown, shader, 1, AstralArt.Get(FxConfig.AuraHalo), flow);
+            }
+            if ((changed & FxConfig.AuraSigil) != 0) {
+                sigil?.Dispose(); sigil = null;
+                if ((next & FxConfig.AuraSigil) != 0)
+                    sigil = new Layer(root, "Sigil", .054f, motion.Sigil, shader, 7, AstralArt.Get(FxConfig.AuraSigil), flow);
+            }
+            if ((changed & FxConfig.AuraEye) != 0) {
+                seal?.Dispose(); eye?.Dispose(); seal = eye = null;
+                if ((next & FxConfig.AuraEye) != 0) {
+                    seal = new Layer(root, "Seal", .013f, motion.Seal, shader, 8, AstralArt.Get(FxConfig.AuraEye), flow);
                     eye = new Layer(root, "Oracle", .012f, motion.Eye, shader, 2, AstralArt.Get(FxConfig.AuraTrail), flow);
                 }
             }
@@ -229,20 +246,27 @@ namespace StarColor
             root.rotation = Quaternion.identity;
             var page = filter ? filter.sharedMesh : null;
             var pose = new AstralPose {
+                Preview = Plugin.PreviewCue,
                 X = pos.x, Y = pos.y, Vx = speed.x, Vy = speed.y, Mirrored = mirrored,
                 Top = page ? Mathf.Clamp(page.bounds.max.y, 1.15f, 2.35f) : 1.45f,
                 Air = !cs.onGround, Jump2 = cs.doubleJumping, Dash = cs.dashing,
-                Cast = cs.casting || cs.isBinding, Charge = cs.nailCharging, Strike = cs.attacking,
+                Cast = cs.casting || cs.isBinding, Strike = cs.attacking,
+                Charge = cs.nailCharging && hero.artChargeEffect && hero.artChargeEffect.activeSelf,
+                Charged = cs.nailCharging && hero.artChargedEffect && hero.artChargedEffect.activeSelf, Heavy = Heavy,
                 Critical = (effects & 2) != 0, Full = (effects & 4) != 0, Hit = (effects >> 3) / 255f
             };
             float dt = frame == Time.frameCount ? 0 : Time.deltaTime;
-            motion.Step(pose, fx, dt);
+            float visualDt = pose.Preview!=0 && dt==0 && frame!=Time.frameCount ? Time.unscaledDeltaTime : dt;
+            Heavy = false;
+            motion.Step(pose, fx, visualDt);
             particles?.Step(pose, fx, dt, motion.Energy, Terrain);
             echoes?.Step(pose, dt, body, page, ramp, fx);
             frame = Time.frameCount;
             int layer = hero.gameObject.layer, sort = body ? body.sortingLayerID : 0, order = body ? body.sortingOrder : 0;
             wake?.Upload(ramp, layer, sort, order);
             ring?.Upload(ramp, layer, sort, order);
+            sigil?.Upload(ramp, layer, sort, order);
+            seal?.Upload(ramp, layer, sort, order);
             wings?.Upload(ramp, layer, sort, order);
             eye?.Upload(ramp, layer, sort, order);
             sparks?.Upload(ramp, layer, sort, order);
@@ -253,6 +277,7 @@ namespace StarColor
         {
             wings?.Dispose(); ring?.Dispose(); eye?.Dispose(); wake?.Dispose(); sparks?.Dispose();
             motes?.Dispose(); echoes?.Dispose();
+            sigil?.Dispose(); seal?.Dispose();
             if (root) Object.Destroy(root.gameObject);
             AstralArt.Keep(0);
             if (bundle) bundle.Unload(true);

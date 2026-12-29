@@ -37,14 +37,21 @@ namespace StarColor
         void ResetEditor(){
             if(stop==11 && !ShowExtra || Value(10)==0 && (stop==8 || stop==9))stop=2;
             int rgb=stop==11 && Palette.Move(part) && !Outlined?Value(3):Value(stop);
+            if(EditingPiece)rgb=state.Fx.Paint[fxPiece].Color(fxStop,state.Current);
             hex=(rgb&0xffffff).ToString("X6");
             Color.RGBToHSV(RGB(rgb),out hue,out sat,out val);
             drag=0;
             confirm=-1;
         }
         void SetColor(int rgb){
-            if(stop==11 && Palette.Move(part))rgb|=Palette.Outline;
-            state.Write(part,stop,rgb);
+            if(EditingPiece){
+                var paint=state.Fx.Paint[fxPiece];
+                if(paint.Colors==null)paint.CopyColors(state.Current,Palette.ReadAt(state.Current,Palette.Hero));
+                paint.Colors[fxStop]=rgb;
+            }else{
+                if(stop==11 && Palette.Move(part))rgb|=Palette.Outline;
+                state.Write(part,stop,rgb);
+            }
             hex=(rgb&0xffffff).ToString("X6");
             Changed();
         }
@@ -176,7 +183,7 @@ namespace StarColor
                     current=RGB(rgb);
                 }
             }
-            if(stop==11 && Palette.Move(part)){
+            if(!EditingPiece && stop==11 && Palette.Move(part)){
                 if(Button(right+159,y,142,30,Outlined?L("独立描边","Custom line"):L("自动描边","Auto line"),Outlined)){
                     if(Outlined){state.Write(part,11,0);Changed();ResetEditor();}
                     else SetColor(Packed(current));
@@ -270,6 +277,7 @@ namespace StarColor
             Text(start,513,Right-start,26,error??(Time.unscaledTime<noticeUntil?notice:null)??note,13,error==null?Muted:Warm);
         }
         void SwitchTab(int next){
+            fxCue=0;
             if(next!=4)AstralArt.ClosePreview();
             tab=next;pickingMove=false;pending=null;notice=null;crestKey=null;ResetEditor();Apply();
         }

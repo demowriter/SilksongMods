@@ -63,7 +63,11 @@ namespace StarColor
             mesh.GetTriangles(triangles, 0);
             if (points.Count == 0 || uv.Count != points.Count || triangles.Count == 0) return;
             var matrix = body.localToWorldMatrix;
-            for (int i = 0; i < points.Count; i++) points[i] = matrix.MultiplyVector(points[i]);
+            for (int i = 0; i < points.Count; i++) {
+                var point = matrix.MultiplyVector(points[i]);
+                point.z = 0;
+                points[i] = point;
+            }
             var f = frames[next] ?? (frames[next] = Create());
             next = (next+1) % frames.Length;
             f.origin = body.transform.position + Vector3.forward * .018f;

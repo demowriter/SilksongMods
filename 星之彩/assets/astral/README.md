@@ -8,7 +8,8 @@
 | ring.png | 中心镂空的破碎神环，按中心旋转。 |
 | eye.png | 上半页为神眼，下半页为星河裂隙，根部在右侧。 |
 | sparks.png | 左上星芒，右上晶片，左下涡旋，右下星尘。 |
-
+| seal.png | 待机星印，蓄力后与 eye.png 交替显示。 |
+| sigils.png | 2 × 2 阵纹，按行依次为星轨仪、蚀日冕、蔷薇窗、虚空荆棘。 |
 | particles.png | 九宫格按行依次为水滴、涟漪、冰晶，左中右焰，花瓣、侧瓣、电弧。 |
 
 ## 生成提示词
@@ -32,3 +33,18 @@ Use case: stylized-concept. Production texture atlas for a 2D gothic cosmic fant
 ### particles.png
 
 Use case: stylized-concept. Production-ready transparent hand painted sprite texture atlas of luminous celestial magic PARTS for a dark gothic side-scrolling game. Exactly NINE small isolated objects in a strict 3x3 equally spaced grid on a square canvas. Transparent PNG all around each object. Center every object on its own grid cell, at x=16.7%,50%,83.3%, y=16.7%,50%,83.3% of entire canvas. Leave transparent margins around every cell, effects never touch an edge. No boxes, no letters, no numbers. Each VFX sprite is hand inked, strong elegant shapes readable when tiny. Deep ultramarine/violet glass shadows, luminous ice blue body, brilliant white fire and glints, rich layered light. Top left: long tapered gothic falling droplet of liquid midnight sky, point at top, glowing edge, tiny stars inside. Top center: a single delicate bright oval cosmic water ripple splashing up, viewed very low on the ground. Top right: elegant six-point faceted frost snowflake, crystal leaves. Middle row: three DIFFERENT consecutive frames of a single intense wisp of magic FIRE, broad hot icy white base, twisting translucent blue and purple flame tongues splitting and curling up to sharp tips, changing from leaning left to middle to right. Bottom left: one diagonal delicate opal sakura blossom petal with a bright white fold and tip. Bottom center: a single narrow curling turned side-view crystalline blossom petal. Bottom right: vivid jagged horizontal forked lightning bolt with several fine branching arcs, white sharp core and violet aura, ends well within its quadrant. All items isolated. No character, no text, no frame, NO grid lines or background. All glow fades to transparency.
+
+### sigils.png
+
+Production RGBA in-game vfx texture atlas, square transparent canvas exactly 2 columns x 2 rows of FOUR entirely separate beautifully intricate CIRCULAR sigils. Each of the 4 cells contains ONE DIFFERENT ancient celestial occult magic ring, centered on its own quadrant (centers at 25%,25% / 75%,25% / 25%,75% / 75%,75%). Outer diameter including all points 87% of cell width to leave transparent margins. Every ring has a clean large fully transparent round central hole of at least 60% diameter. No solid backplate. No grid marks. Orthographic perfect circles viewed head-on. Dark cosmic deity design, museum quality silver-white engraving with indigo glass, tiny violet luminous stars and restrained pale gold details, slender sharply visible luminous ivory edges, refined calligraphy, highly readable silhouettes at 220px game size.
+TOP LEFT: slender elaborate concentric antique orrery with small dotted paths in rim, 8 compass needle stars, elegant orbital filigree and embedded luminous diamond stones.
+TOP RIGHT: THE BLACK SUN -- radiating corona of long and short very sharp platinum thin spear rays like a baroque starburst, thin inner gold etched trim, fully open center.
+BOTTOM LEFT: an intricate Gothic cathedral rose window annulus made of interlocking pale lavender pointed arches, stained glass violet petal tracery, eightfold radial symmetry and scalloped outside. Open middle.
+BOTTOM RIGHT: The hungry void, a rough ring of sumptuous curling organic silver edged dark violet hooked tendrils interwoven like fragile lunar thorn antlers, asymmetrical silhouette, wispy inward and outward curls, large empty center.
+Only the 4 unique rings on a clean alpha background. No letters, no illustration or character, no floor, no shadows, no big glow haze, no enclosing lines, never crop. Light colored fine linework on transparency, strong visual contrast.
+
+### seal.png
+
+参考图为本目录 eye.png。
+
+Create ONE new, original companion game VFX asset for the TOP design in the reference, NOT an atlas. A wide horizontal painting on transparent RGBA canvas of a DORMANT ornate Star Deity SEAL: a small gorgeous luminous faceted four-pointed silver-lavender STAR GEM like a northern star within a matching pearly platinum filigree winged crown, very elegant severe styling. This is a sealed celestial reliquary, still fully closed, NO eyeball, NO slit, NO pupils, NO negative dark eye shape. Central brilliant four-point jewel tall diamond cut with indigo and pale gold inlay, two thin curling tapered silver feather blades sweep out left and right with tiny crescent hooks and sharply upturned ends. Noble, archaic cosmic restraint. Exactly mirror symmetrical. Bold refined silhouette, very clean transparent edge, soft hand-painted opalescent metal, a few restrained dark violet enamel insets. Designed for crisp detail at 100 pixels wide. The entire combined crown shape width to height ratio is about 2.55:1, centered precisely both axes with breathing room, ends fully visible. Just this one ornament. No lower image, no trail, no ribbon, no backdrop, no text, no rays.

@@ -86,6 +86,40 @@ namespace StarColor
             }
         }
         static readonly Swatch[] swatches=new Swatch[Parts+1];
+        // Row zero stays linked to the hero. Each attachment has a row of its
+        // own, including its accent particles, in the very same vertex stream.
+        static readonly Color32[] attachmentStops=new Color32[16*(1+FxConfig.Pieces.Length)];
+        static Texture2D attachmentRamp;
+        static void UpdateAttachments(FxConfig fx){
+            if(fx==null || fx.AuraMask==0){
+                if(attachmentRamp)Object.Destroy(attachmentRamp);
+                attachmentRamp=null;
+                return;
+            }
+            var source=For(HeroPart).stops;
+            var table=attachmentStops;
+            Array.Copy(source,table,16);
+            for(int i=0;i<fx.Paint.Length;i++){
+                var paint=fx.Paint[i];
+                int row=(i+1)*16;
+                Array.Copy(source,0,table,row,16);
+                if(paint.Style>=0)table[row].a=(byte)paint.Style;
+                if(paint.Speed>=0)table[row+1].a=(byte)paint.Speed;
+                if(paint.Glow>=0)table[row+2].a=(byte)paint.Glow;
+                if(paint.Colors==null)continue;
+                table[row].a|=16;
+                for(int c=0;c<4;c++){
+                    int rgb=paint.Colors[c];
+                    var stop=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,table[row+c].a);
+                    table[row+c]=table[row+8+c]=stop;
+                }
+            }
+            if(!attachmentRamp)attachmentRamp=new Texture2D(16,1+fx.Paint.Length,TextureFormat.RGBA32,false,true){
+                filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave
+            };
+            attachmentRamp.SetPixels32(table);
+            attachmentRamp.Apply(false,false);
+        }
         static int overrides;
         static Swatch For(int part){
             while(part>0 && (overrides & (1<<(part-1)))==0)part=Palette.Parent(part);
@@ -229,6 +263,7 @@ namespace StarColor
                 if(swatches[part]==null)swatches[part]=new Swatch();
                 swatches[part].Upload(values,offset,part,fx);
             }
+            UpdateAttachments(fx);
             applied=values;
         }
         internal static byte[] Resource(string name){
@@ -268,6 +303,7 @@ namespace StarColor
             pool.Clear();additive.Clear();
             if(ribbon)Object.Destroy(ribbon);
             foreach(var s in swatches)s?.Release();
+            UpdateAttachments(null);
             ribbon=null;shader=null;
             if(bundle)bundle.Unload(true);
             bundle=null;
@@ -307,8 +343,7 @@ namespace StarColor
                     For(HeroPart)?.UpdatePose(posePacked);
                     if(config.Fx.SplitApplyMoves)For(MovePart)?.UpdatePose(posePacked);
                 }
-                var swatch=For(HeroPart);
-                AuraEffects.Sync(hero,config.Fx,swatch.tex,ribbon,effects);
+                AuraEffects.Sync(hero,config.Fx,attachmentRamp,ribbon,effects);
             }
         }
         internal static void Suspend(){if(live)Stop();}

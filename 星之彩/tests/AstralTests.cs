@@ -26,9 +26,12 @@ static class AstralTests
         Check(Marshal.SizeOf<AstralVertex>()==24 && Marshal.OffsetOf<AstralVertex>("U").ToInt32()==16, "D3D11 stream");
         var fx=FxConfig.Parse("#FX:5,264,0,26,45,0,0,3,2,88,105,100,1");
         Check(fx.AuraMask==88 && fx.SplitMode==5, "old settings");
-        Check(FxConfig.Parse(fx.Serialize().TrimEnd('1') + "0").AuraMask==88, "retired style keeps selections");
+        Check(FxConfig.Parse("#FX:5,264,0,26,45,0,0,3,2,88,105,100,1,0").AuraMask==88, "retired style keeps selections");
+        Check(FxConfig.Parse("#FX:0,0,0,8,35,0,0,0,0,128,100,100,1,1").AuraMask==
+              (FxConfig.AuraEye|FxConfig.AuraHalo), "old crown carries its eye");
+        PieceTest();
         fx.EquipAstral();
-        Check(fx.AuraMask==448 && fx.SplitMode==0 && fx.AuraActionBoost, "astral preset");
+        Check(fx.AuraMask==(FxConfig.AstralMask|FxConfig.AuraSigil) && fx.SplitMode==0 && fx.AuraActionBoost, "astral preset");
         foreach(int fps in new[]{30,60,120,240}) {
             float dt=1f/fps;
             ParticleTest(dt, fps);
@@ -36,13 +39,22 @@ static class AstralTests
             var p=new AstralPose{Top=1.5f};
             fx.EquipAstral();
             for(int i=0;i<fps;i++)m.Step(p,fx,dt);
-            Check(m.Wake.Strip.Count==0 && m.Open<.4f, "idle");
-            Check(m.Wings.Count==228 && m.Eye.Count==26 && m.Crown.Count==4 && m.Sparks.Count==108, "full meshes");
+            Check(m.Wake.Strip.Count==0 && m.Open==0 && m.Seal.Count==4 && m.Eye.Count==0, "idle seal");
+            Check(m.Wings.Count==228 && m.Crown.Count==4 && m.Sparks.Count==112 && m.Sigil.Count==4, "full meshes");
             p.Charge=true;
             for(int i=0;i<fps/3;i++)m.Step(p,fx,dt);
-            Check(m.Open>.9f && m.Energy>.8f, "charge");
+            Check(m.Open>.22f && m.Open<.75f && m.Energy>.8f, "charge");
             p.Charge=false;
             for(int i=0;i<fps;i++)m.Step(p,fx,dt);
+            Check(m.Impact==0 && m.Eye.Count==0 && m.Sigil.Count==4, "cancel reseals without detonation");
+            p.Charged=true;
+            for(int i=0;i<fps/2;i++)m.Step(p,fx,dt);
+            Check(m.Open>.9f && m.Eye.Count==26 && m.Seal.Count==0, "charged gaze");
+            float width=Math.Abs(m.Eye.Vertices[0].X);
+            p.Charged=false; p.Heavy=true; m.Step(p,fx,dt); p.Heavy=false;
+            Check(m.Impact==1 && m.Sigil.Count==8 && Math.Abs(m.Eye.Vertices[0].X)>width*1.25f,"nail art expands");
+            for(int i=0;i<fps;i++)m.Step(p,fx,dt);
+            Check(m.Impact==0 && m.Eye.Count==0 && m.Seal.Count==4,"recover to seal");
             p.Air=p.Jump2=true;
             for(int i=0;i<fps/12;i++)m.Step(p,fx,dt);
             Check(m.Energy>.7f, "double jump");
@@ -63,6 +75,7 @@ static class AstralTests
                 fx.AuraScale=i<fps?50:200;
                 m.Step(p,fx,dt);
                 Geometry(m.Wings);Geometry(m.Crown);Geometry(m.Eye);Geometry(m.Wake.Strip);Geometry(m.Sparks);
+                Geometry(m.Sigil);Geometry(m.Seal);
                 if(i==fps-1) Check(m.Wake.Strip.Count>=6 && m.Wake.Strip.Vertices[2].X<0,"right wake");
             }
             Check(m.Wake.Strip.Count>=6 && m.Wake.Strip.Vertices[2].X>0,"left wake");
@@ -71,16 +84,63 @@ static class AstralTests
             for(int i=0;i<fps;i++){p.X+=12*dt;m.Step(p,fx,dt);}
             for(int i=0;i<fps;i++)m.Step(p,fx,dt);
             Check(m.Wake.Strip.Count==0,"stop");
-            fx.AuraActionBoost=false;p.Cast=true;p.Hit=1;p.Critical=p.Full=p.Strike=true;
+            fx.AuraActionBoost=false;p.Cast=p.Heavy=true;p.Hit=1;p.Critical=p.Full=p.Strike=true;
             for(int i=0;i<fps;i++)m.Step(p,fx,dt);
-            Check(m.Energy<.01f, "boost disabled");
+            Check(m.Energy<.01f && m.Impact==0 && m.Eye.Count==0, "boost disabled");
             long memory=GC.GetAllocatedBytesForCurrentThread();
             for(int i=0;i<1200;i++){p.X+=12*dt;m.Step(p,fx,dt);}
             Check(GC.GetAllocatedBytesForCurrentThread()==memory,"per-frame managed geometry allocation");
             fx.AuraMask=FxConfig.AuraHalo;m.Step(p,fx,dt);
-            Check(m.Wake.Strip.Count==0,"unequip");
+            Check(m.Wake.Strip.Count==0 && m.Crown.Count==4 && m.Eye.Count+m.Seal.Count+m.Wings.Count+m.Sigil.Count==0,"halo only");
+            fx.AuraMask=FxConfig.AuraEye; m.Step(p,fx,dt);
+            Check(m.Crown.Count==0 && m.Seal.Count==4 && m.Sparks.Count==4,"eye only");
+            fx.AuraMask=FxConfig.AuraSigil;
+            for (int i=0;i<4;i++){
+                fx.Sigil=i; fx.SigilSize=155; m.Step(p,fx,dt);
+                Geometry(m.Sigil);
+                var v=m.Sigil.Vertices[0];
+                Check(m.Sigil.Count==4 && m.Sparks.Count==0 && (v.U>.49f)==(i%2==1) && (v.V>.49f)==(i<2),"sigil atlas");
+            }
         }
         Console.WriteLine("PASS Astral 30/60/120/240 Hz, config, pose, masks, mesh, no managed allocations in motion loop");
+    }
+
+    static void PieceTest()
+    {
+        var fx=new FxConfig { Sigil=3, SigilSize=130, SigilOpacity=81, AuraMask=FxConfig.AuraHalo };
+        var source=Palette.Presets[0];
+        for(int i=0;i<fx.Paint.Length;i++) {
+            var paint=fx.Paint[i];
+            Check(paint.Color(1,source)==source[2],"follow color");
+            paint.CopyColors(Palette.Presets[i+1],0);
+            paint.Style=i; paint.Speed=25+i; paint.Glow=i;
+        }
+        var other=fx.Clone();
+        Check(other.Serialize()==fx.Serialize() && other.AuraMask==FxConfig.AuraHalo,"standalone crown round trip");
+        other.Paint[2].Colors[0]=0x010101;
+        Check(fx.Paint[2].Colors[0]!=other.Paint[2].Colors[0] && other.Paint[0].Colors[0]==Palette.Presets[1][1],"paint isolation");
+        other.Paint[2].Colors=null;
+        Check(other.Paint[2].Color(3,source)==source[4] && other.Paint[2].Style==2,"surface independent from color");
+        other.Reset();
+        Check(other.Serialize()==new FxConfig().Serialize(),"full FX reset");
+        var m=new AstralMotion();fx.EquipAstral();m.Step(new AstralPose{Top=1.4f},fx,1f/60f);
+        Check(m.Wings.Vertices[0].Z==.0005f && m.Crown.Vertices[0].Z==.001f && m.Seal.Vertices[0].Z==.0015f,
+            "component palette rows");
+        Check(m.Sparks.Vertices[0].Z==m.Crown.Vertices[0].Z && m.Sparks.Vertices[36].Z==m.Seal.Vertices[0].Z &&
+            m.Sparks.Vertices[40].Z==m.Wings.Vertices[0].Z,"accent particles follow owner");
+        fx.AuraActionBoost=false;
+        var preview=new AstralPose{Top=1.4f,Preview=1};
+        for(int i=0;i<45;i++)m.Step(preview,fx,1f/60f);
+        Check(m.Open>.9f && m.Impact==0 && !fx.AuraActionBoost,"preview charge only");
+        preview.Preview=2;
+        for(int i=0;i<45;i++)m.Step(preview,fx,1f/60f);
+        Check(m.Impact==1 && m.Sigil.Count==8,"hold preview while editing");
+        preview.Preview=-1; preview.Heavy=preview.Charged=true;
+        m.Step(preview,fx,1f/60f);
+        Check(m.Eye.Count==0 && m.Seal.Count==4 && m.Impact==0,"preview idle during paused art");
+        preview.Preview=0;
+        m.Step(preview,fx,0);
+        Check(m.Open==0 && m.Eye.Count==0 && m.Seal.Count==4 && m.Impact==0,"exit preview on pause");
     }
 
     static void ParticleTest(float dt, int fps)

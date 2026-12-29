@@ -16,19 +16,20 @@ cbuffer ObjectData : register(b2) {float4x4 model : packoffset(c0);}
 cbuffer Frame : register(b3) {float4x4 vp : packoffset(c17);}
 Texture2D<float4> stops : register(t0);
 SamplerState nearestStop : register(s0);
-float4 atStop(float n){return stops.SampleLevel(nearestStop,float2((n+.5)/16.,.5),0);}
+float4 atStop(float n,float y){return stops.SampleLevel(nearestStop,float2((n+.5)/16.,y),0);}
 Varying vsMain(float4 position : POSITION, float4 vertexColor : COLOR0, float2 uv : TEXCOORD0){
     Varying v;
-    float4 world=mul(model,float4(position.xyz,1.));
+    float row=(clamp(round(position.z*2000.),0.,5.)+.5)/6.;
+    float4 world=mul(model,float4(position.xy,0.,1.));
     v.pos=mul(vp,world);
     v.data=vertexColor;
     v.uv=uv;
-    float4 a=atStop(0), b=atStop(1), c=atStop(2), d=atStop(3);
+    float4 a=atStop(0,row), b=atStop(1,row), c=atStop(2,row), d=atStop(3,row);
     float zone=vertexColor.x;
-    v.shade=float4(lerp(a.rgb,atStop(8).rgb,zone),0.);
-    v.core=float4(lerp(b.rgb,atStop(9).rgb,zone),0.);
-    v.light=float4(lerp(c.rgb,atStop(10).rgb,zone),c.a*2.55);
-    v.glint=float4(lerp(d.rgb,atStop(11).rgb,zone),0.);
+    v.shade=float4(lerp(a.rgb,atStop(8,row).rgb,zone),round(a.a*255.));
+    v.core=float4(lerp(b.rgb,atStop(9,row).rgb,zone),0.);
+    v.light=float4(lerp(c.rgb,atStop(10,row).rgb,zone),c.a*2.55);
+    v.glint=float4(lerp(d.rgb,atStop(11,row).rgb,zone),0.);
     v.sky=float3(world.xy*float2(.052,.121),clockTime.y*b.a*2.55);
     return v;
 }
@@ -38,6 +39,34 @@ Texture2D<float4> atlas : register(t0);
 Texture2D<float4> flow : register(t1);
 SamplerState atlasSampler : register(s0);
 SamplerState flowSampler : register(s1);
+// A material is sampled in the space of the ornament, independent of
+// the hero's animation UVs. R/G/B/A = cloud, streak, stars, facet distance.
+float filaments(float style,float2 q,float t,float4 field,float dust) {
+    float phase=field.r*3.+q.x*11.+q.y*4.;
+    if(style==1.) {
+        float heat=.5+.5*sin(q.y*22.-t*5.+sin(phase)*2.);
+        return saturate(field.g*.7+heat*heat*(field.r+.25)+dust*.5);
+    }
+    if(style==2.) {
+        float flash=pow(saturate(.5+.5*cos(phase*2.-t*2.8)),4.);
+        return smoothstep(.84,.99,field.a)*(.27+.73*flash)+flash*.36;
+    }
+    if(style==3.) {
+        float aurora=sin(phase+q.y*3.-t*1.8)+.28*sin(17.*q.x-t*3.);
+        return .64*(1.-smoothstep(.04,.59,abs(aurora)))+.39*dust;
+    }
+    if(style==4.) {
+        float arc=smoothstep(.88,.996,field.a);
+        return arc*(.15+1.31*smoothstep(.14,.94,sin(phase-t*5.)))+.17*field.g;
+    }
+    if(style==5.) {
+        float ripple=sin(phase-2.1*t)+.52*sin(12.*q.y+t*1.7+field.a*3.);
+        return .68*(1.-smoothstep(.02,.42,abs(ripple)))+.37*field.g;
+    }
+    if(style==6.)return saturate(2.*field.b+dust*.42+field.g*.28+.16*cos(phase-2.*t));
+    if(style==7.)return pow(saturate(.5+.5*cos(28.*length(q-.5)-t*3.5+field.r)),5.)*.82;
+    return saturate(dust*1.2+field.b*1.7);
+}
 float4 psMain(Varying v) : SV_Target {
     // 0 = wings, 1 = crown, 2 = eye, 3 = wake, 4 = sparks. Native blend is
     // One / OneMinusSrcAlpha. Keep depth in the dark parts even on pale maps.
@@ -47,10 +76,18 @@ float4 psMain(Varying v) : SV_Target {
     // Preserve a dark slit even when the iris is only a few pixels high.
     if(role==2.) {
         float x=p.x-.5;
-        p.x-=x*(1.-smoothstep(.018,.132,abs(x)))*.41;
+        p.x-=x*(1.-smoothstep(.018,.132,abs(x)))*(.48-.78*pulse);
     }
     float2 drift=float2(-.103,.049)*t;
-    float3 fog=flow.Sample(flowSampler,float2(p.x,3.*p.y)+drift).rgb;
+    float style=fmod(round(v.shade.a),16.);
+    bool own=v.shade.a>15.;
+    float2 uv=role==7. ? frac(p*2.) : p;
+    float2 fieldUV=float2(uv.x,3.*uv.y)+drift;
+    if(style==2. || style==4.)fieldUV=uv*float2(.71,1.83);
+    if(style==1.)fieldUV=uv.yx*float2(.48,1.64)+float2(-.26*t,.044*sin(t*2.+uv.y*11.));
+    if(style==6.)fieldUV=uv*float2(1.82,3.47)+float2(.082,-.19)*t;
+    float4 field=flow.Sample(flowSampler,fieldUV);
+    float3 fog=field.rgb;
     float3 stars=flow.Sample(flowSampler,v.sky.xy-drift*.32).rgb;
     // The wake flows from its right-hand root into the older samples.
     // Its art shares a page with the eye; warp only the inside of its band.
@@ -89,7 +126,7 @@ float4 psMain(Varying v) : SV_Target {
         float cover=src.a*v.data.a*(1.-smoothstep(.43,.49,max(edge.x,edge.y)));
         float3 tint=lerp(v.light.rgb,v.glint.rgb,smoothstep(.61,.98,src.g));
         bool crystal=p.x>.5 && p.y>.5;
-        float3 luminous=lerp(src.rgb,tint,.69)*src.b*(1.+v.light.a*(.36+.31*pulse));
+        float3 luminous=lerp(src.rgb,tint,own?1.:.69)*src.b*(1.+v.light.a*(.36+.31*pulse));
         return float4(cover*luminous,cover*(crystal?.78:.17));
     }
     float value=dot(src.rgb,float3(.26,.48,.26));
@@ -109,10 +146,14 @@ float4 psMain(Varying v) : SV_Target {
     chromatic=lerp(chromatic,v.glint.rgb,smoothstep(.72,.98,n));
     // Keep the original silver setting and the small antique gold inlays.
     // The stained glass takes the palette, with some original nebula colour.
-    float3 color=lerp(src.rgb,chromatic,.33+.55*veil);
-    color+=veil*src.rgb*.22;
+    float3 color=lerp(src.rgb,chromatic,own?.97:.33+.55*veil);
+    if(!own)color+=veil*src.rgb*.22;
     float coverage=src.a;
-    if(role==1.){
+    if(role==7.) {
+        float2 edge=abs(uv-.5);
+        coverage*=1.-smoothstep(.467,.5,max(edge.x,edge.y));
+        color=lerp(color,chromatic,.47)*(.77+.39*pulse);
+    }else if(role==1.){
         float2 q=p-.5;
         float2 ray=float2(cos(t*1.7),sin(t*1.7));
         float beam=smoothstep(.81,1.,abs(dot(q,ray))/max(.01,length(q)));
@@ -129,6 +170,8 @@ float4 psMain(Varying v) : SV_Target {
     }else{
         color+=v.light.rgb*(.55*energy+.25)*sweep*smoothstep(.22,.78,n)*shine;
     }
+    float shimmer=filaments(style,uv,t,field,dust)*smoothstep(.11,.48,value);
+    color+=lerp(v.light.rgb,v.glint.rgb,shimmer)*shimmer*(.36+.54*energy)*shine;
     color+=v.glint.rgb*(dust*veil+.3*smoothstep(.8,1.,n))*glow;
     float alpha=saturate(coverage*v.data.a);
     return float4(color*alpha,alpha);

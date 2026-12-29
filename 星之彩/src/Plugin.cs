@@ -6,11 +6,11 @@ using GlobalEnums;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly:System.Reflection.AssemblyVersion("1.2.2.0")]
+[assembly:System.Reflection.AssemblyVersion("1.2.3.0")]
 
 namespace StarColor
 {
-    [BepInPlugin(Id,"星之彩","1.2.2")]
+    [BepInPlugin(Id,"星之彩","1.2.3")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         public const string Id="local.silksong.starcolor";
@@ -20,6 +20,11 @@ namespace StarColor
         // InputHandler re-locks gameplay input every frame, including with a controller connected.
         private static void HoldCursor(ref bool __0){
             if(openEditor && openEditor.visible && Application.isFocused)__0=true;
+        }
+        // CanNailArt consumes the native charge timer. Observe its return value
+        // only; calling it from the renderer would interfere with the attack.
+        private static void OnNailArt(HeroController __instance, bool __result){
+            if(__result)AuraEffects.NailArt(__instance);
         }
         Palette state;
         string path;
@@ -36,6 +41,10 @@ namespace StarColor
                 inputHooks.Patch(HarmonyLib.AccessTools.Method(typeof(InputHandler),"SetCursorEnabled",new[]{typeof(bool)}),
                     prefix:new HarmonyLib.HarmonyMethod(typeof(Plugin),nameof(HoldCursor)));
             }catch(Exception ex){Logger.LogWarning("Cursor hook unavailable. "+ex.Message);}
+            try{
+                inputHooks.Patch(HarmonyLib.AccessTools.Method(typeof(HeroController),"CanNailArt",Type.EmptyTypes),
+                    postfix:new HarmonyLib.HarmonyMethod(typeof(Plugin),nameof(OnNailArt)));
+            }catch(Exception ex){Logger.LogWarning("Nail art cue unavailable. "+ex.Message);}
             shortcut=Config.Bind("Input","Toggle",new KeyboardShortcut(KeyCode.F9),"打开或关闭星之彩");
             path=Path.Combine(Paths.ConfigPath,"StarColor.pal");
             try{state=Palette.Read(path);}
@@ -45,7 +54,7 @@ namespace StarColor
                 catch{state=new Palette();}
                 warning="backup";
             }
-            Logger.LogInfo($"星之彩 1.2.2 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
+            Logger.LogInfo($"星之彩 1.2.3 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
         }
         void Start(){
             if(!Supported){warning="gpu";return;}
@@ -73,6 +82,7 @@ namespace StarColor
         void Show(bool on){
             if(visible==on)return;
             visible=on;
+            fxCue=0;
             openEditor=on?this:null;
             pending=null;
             pickingMove=false;

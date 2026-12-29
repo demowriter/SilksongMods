@@ -5,7 +5,7 @@ namespace StarColor
 {
     public sealed partial class Plugin
     {
-        int fxSubTab; // 0 = Split Rendering, 1 = Aura & Attachments
+        int fxSubTab; // Split, attachments, individual materials, background sigils
 
         // Cached procedural UI art for Split & FX tab (matches Editor.cs visual richness)
         Texture2D[] _comboThumbs;
@@ -21,11 +21,10 @@ namespace StarColor
         static readonly string[] ComboHintsZh = { "左白右黑 · 双翼滴落", "3:7锯齿 · 光环拖尾", "斑驳侵蚀 · 电弧残影", "上下波浪 · 双翼花瓣" };
         static readonly string[] ComboHintsEn = { "B/W Split · Wings · Drip", "3:7 Zigzag · Halo · Trail", "Blotch · Bolts · Ghost", "Wave · Wings · Petals" };
 
-        static readonly int[] AttachBits = { FxConfig.AuraWings, FxConfig.AuraHalo, FxConfig.AuraTrail };
-        static readonly string[] AstralTitlesZh = { "星渊六翼", "古神冠冕", "星河裂隙" };
-        static readonly string[] AstralTitlesEn = { "Six Wings", "Oracle Crown", "Astral Rift" };
-        static readonly string[] AstralHintsZh = { "二段跳展翼", "蓄力时睁眼", "沿轨迹消散" };
-        static readonly string[] AstralHintsEn = { "Unfurl on jump", "Gaze on charge", "Fading stardust" };
+        static readonly string[] AstralTitlesZh = { "星渊六翼", "古神光环", "深渊神眼", "星河裂隙", "背景阵纹" };
+        static readonly string[] AstralTitlesEn = { "Six Wings", "Crown", "Oracle Eye", "Astral Rift", "Sigil" };
+        static readonly string[] AstralHintsZh = { "跳跃展翼", "星环公转", "蓄力开眼", "沿轨消散" };
+        static readonly string[] AstralHintsEn = { "Unfurl", "Orbit", "Awaken", "Fade" };
 
         static readonly string[] ParticleTitlesZh = { "液体滴落", "火焰燃烧", "雷电弧光", "霜雪冰屑", "星羽花瓣", "流光残影" };
         static readonly string[] ParticleTitlesEn = { "Liquid Drip", "Flames", "Lightning", "Frost", "Star Petals", "Afterimage" };
@@ -260,7 +259,7 @@ namespace StarColor
                 state.Select(3, 0);
                 fx.EquipAstral();
                 fxSubTab = 1;
-                Notify(L("星渊已显现 · 可在组件细调中更换配色", "Astral equipped. Recolour in Editor."));
+                Notify(L("星渊已显现 · 可在部件细调中分别换色", "Astral equipped. Edit pieces in Details."));
             }
             else if (preset == 0)
             {
@@ -282,7 +281,7 @@ namespace StarColor
                 fx.SplitMode = FxConfig.SplitZigzag;
                 fx.SplitAngle = 0; fx.SplitOffset = -16; fx.SplitSoftness = 8; fx.SplitSeam = 60;
                 fx.SplitWorldLock = false; fx.ApplyZoneBPreset(2);
-                fx.AuraMask = FxConfig.AuraFlame | FxConfig.AuraFrost | FxConfig.AuraTrail | FxConfig.AuraHalo;
+                fx.AuraMask = FxConfig.AuraFlame | FxConfig.AuraFrost | FxConfig.AuraTrail | FxConfig.AuraHalo | FxConfig.AuraEye;
                 fx.AuraIntensity = 110; fx.AuraScale = 105;
                 Notify(L("已应用「冰火锯齿」", "Applied Frost/Flame preset"));
             }
@@ -363,7 +362,7 @@ namespace StarColor
             Text(18, 413, 152, 20, splitStr, 12, fx.SplitMode != 0 ? Lilac : Muted, false, fx.SplitMode != 0);
             Text(18, 434, 152, 20, auraStr, 12, auraCount > 0 ? Accent : Muted, false, auraCount > 0);
 
-            if (Button(14, 460, 156, 34, L("重置分块与特效", "Reset all FX"), false, fx.SplitMode != 0 || fx.AuraMask != 0, 13))
+            if (Button(14, 460, 156, 34, L("重置分块与特效", "Reset all FX"), false, true, 13))
             {
                 ApplyComboPreset(99);
                 return;
@@ -378,18 +377,28 @@ namespace StarColor
 
             var fx = state.Fx;
 
-            string splitLabel = L("分块渲染", "Split Rendering") + (fx.SplitMode != 0 ? "  ·  " + (en ? SplitModesEn : SplitModesZh)[fx.SplitMode] : "");
-            int aCnt = CountBits(fx.AuraMask);
-            string auraLabel = L("特效与装扮", "Aura & Wings") + (aCnt > 0 ? $"  ·  {aCnt}" : "");
-            if (Choice(X, 62, Width, 2, 0, splitLabel, fxSubTab == 0)) fxSubTab = 0;
-            if (Choice(X, 62, Width, 2, 1, auraLabel, fxSubTab == 1, true, true)) fxSubTab = 1;
-
-            if (fxSubTab == 0) DrawSplitSubTab(fx);
-            else DrawAuraSubTab(fx);
-
-            Footer(AuraEffects.AstralFailed ? L("装扮加载失败，可关闭所有装扮后重试。", "Turn off all FX to retry.") : fxSubTab == 0
-                ? L("拖动左侧预览球可直接旋转角度；默认沿角色头脚中轴随跑跳身姿变形。", "Drag the preview orb to rotate angle. Follows hero head-to-feet spine by default.")
-                : L("所有装扮与粒子均可多选叠加，开启分块时自动左右区分主色与副区色。", "All attachments & particles stack freely and inherit Zone A / Zone B split colors."));
+            int active = CountBits(fx.AuraMask & ~FxConfig.AuraSigil);
+            for(int i=0;i<4;i++) {
+                string label = i==0 ? L("分块渲染","Split") : i==1 ?
+                    L("特效与装扮","Aura & Wings") + (active>0 ? $" · {active}" : "") :
+                    i==2 ? L("部件细调","Details") : L("背景阵纹","Sigils");
+                if(Choice(X,62,Width,4,i,label,fxSubTab==i,true,true)) {
+                    if(i!=2)fxCue=0;
+                    fxSubTab=i;
+                    ResetEditor();
+                }
+            }
+            switch(fxSubTab) {
+                case 0: DrawSplitSubTab(fx); break;
+                case 1: DrawAuraSubTab(fx); break;
+                case 2: DrawPieceTab(fx); break;
+                case 3: DrawSigilTab(fx); break;
+            }
+            Footer(AuraEffects.AstralFailed ? L("装扮加载失败，可关闭所有装扮后重试。", "Turn off all FX to retry.") :
+                fxSubTab==0 ? L("拖动左侧预览球可直接旋转角度，分块随角色身姿变化。", "Drag the orb to rotate the split angle.") :
+                fxSubTab==1 ? L("点选部件开启或关闭，在「部件细调」中单独调整配色和动态材质。", "Toggle pieces here. Use Details for colors and materials.") :
+                fxSubTab==2 ? L("编辑色值会独立保存当前部件的配色。颜色和材质均可单独跟随角色。", "Colors and surfaces can follow the hero independently. Close to save.") :
+                L("阵纹可单独开启。启用动作联动后，蓄力收拢，重击向外扩散。", "Sigils can work alone. Action response contracts on charge and expands on release."));
         }
 
         void DrawSplitSubTab(FxConfig fx)
@@ -505,39 +514,31 @@ namespace StarColor
             Color tintA = RGB(state.Current[heroOff + 3]);
             Color tintB = fx.SplitMode != 0 ? RGB(fx.CurrentZoneB[2]) : tintA;
 
-            // 1. Attachments: Wings, Halo, Light Trail (3 icon-badged visual cards)
-            Text(X, 98, 260, 22, L("角色装扮光效", "Character attachments"), 14, Ink, false, true);
-            var names = en ? AstralTitlesEn : AstralTitlesZh;
-            var hints = en ? AstralHintsEn : AstralHintsZh;
-            for (int i = 0; i < 3; i++)
-            {
-                int bit = AttachBits[i];
-                bool on = (fx.AuraMask & bit) != 0;
-                float bx = X + i * 182;
-                var r = new Rect(bx, 126, 174, 74);
-                Box(r.x, r.y, r.width, r.height, 9, on ? Focused : Hover(r) ? Stroke : Slate);
-                if (on) Box(r.x, r.y, r.width, r.height, 9, Accent, 1.3f);
-
-                // Visual icon badge on left
-                Box(r.x + 8, r.y + 13, 48, 48, 8, Night);
-                var iconTex = AstralArt.Preview(bit);
-                if (Event.current.type == EventType.Repaint && iconTex)
-                {
-                    Color oldC = GUI.color;
-                    GUI.color = new Color(1, 1, 1, on ? 1 : .6f);
-                    var target = new Rect(r.x + 12, r.y + 17, 40, 40);
-                    if (i == 2)
-                        GUI.DrawTextureWithTexCoords(new Rect(target.x, target.y + 9, 40, 22), iconTex, new Rect(0, .08f, 1, .36f));
-                    else GUI.DrawTexture(target, iconTex, ScaleMode.ScaleToFit);
-                    GUI.color = oldC;
+            Text(X,98,260,22,L("星渊装扮","Astral attachments"),14,Ink,false,true);
+            if(Button(Right-120,96,120,26,L("分别调色","Edit pieces"),false,true,13)) {
+                EditPiece(fxPiece); return;
+            }
+            for(int i=0;i<4;i++) {
+                int bit=FxConfig.Pieces[i];
+                bool on=(fx.AuraMask & bit)!=0;
+                var r=new Rect(X+i*136,128,130,72);
+                Box(r.x,r.y,r.width,r.height,8,on?Focused:Hover(r)?Stroke:Slate);
+                if(on) Box(r.x,r.y,r.width,r.height,8,Accent,1.3f);
+                Box(r.x+6,r.y+15,42,42,7,Night);
+                if(Event.current.type==EventType.Repaint) {
+                    var tex=AstralArt.Preview(i==2?FxConfig.AuraTrail:bit);
+                    Color previous=GUI.color;
+                    GUI.color=new Color(1,1,1,on?1:.62f);
+                    if(i>=2) GUI.DrawTextureWithTexCoords(new Rect(r.x+7,r.y+25,40,21),tex,
+                        i==2?new Rect(0,.482f,1,.518f):new Rect(0,.08f,1,.36f));
+                    else GUI.DrawTexture(new Rect(r.x+8,r.y+17,38,38),tex,ScaleMode.ScaleToFit);
+                    GUI.color=previous;
                 }
-                Text(r.x + 62, r.y + 12, 104, 24, names[i], 14, on ? Accent : Ink, false, true);
-                Text(r.x + 62, r.y + 38, 106, 22, hints[i], 11, Muted);
-                if (Click(r))
-                {
-                    fx.AuraMask ^= bit;
-                    if (fx.AuraMask != 0) state.Enabled = true;
-                    Changed();
+                Text(r.x+54,r.y+11,74,25,PieceName(i),13,on?Accent:Ink,false,true);
+                Text(r.x+54,r.y+36,72,22,(en?AstralHintsEn:AstralHintsZh)[i],12,Muted);
+                if(Click(r)) {
+                    fxPiece=i;
+                    TogglePiece(fx,bit);
                 }
             }
 
