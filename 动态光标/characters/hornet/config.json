@@ -1,0 +1,20 @@
+{
+  "name": "丝之歌 · 大黄蜂 (Hornet 全场景)",
+  "render_size": 96,
+  "pixel_art": false,
+  "hotspot": [8, 8],
+  "follow_offset": [56, 36],
+  "follow_speed": 420.0,
+  "sleep_timeout_sec": 12.0,
+  "direction_mode": "2dir",
+  "default_facing": "right",
+  "animations": {
+    "idle":   { "file": "idle.png",   "rows": 3, "cols": 3, "frame_count": 9, "fps": 8.0,  "loop": true  },
+    "move":   { "file": "walk.png",   "rows": 3, "cols": 3, "frame_count": 9, "fps": 14.0, "loop": true  },
+    "run":    { "file": "run.png",    "rows": 3, "cols": 3, "frame_count": 9, "fps": 20.0, "loop": true  },
+    "click":  { "file": "attack.png", "rows": 3, "cols": 3, "frame_count": 9, "fps": 20.0, "loop": false },
+    "read":   { "file": "read.png",   "rows": 3, "cols": 3, "frame_count": 9, "fps": 6.0,  "loop": true  },
+    "edit":   { "file": "edit.png",   "rows": 3, "cols": 3, "frame_count": 9, "fps": 12.0, "loop": true  },
+    "sleep":  { "file": "sleep.png",  "rows": 3, "cols": 3, "frame_count": 9, "fps": 4.0,  "loop": true  }
+  }
+}
