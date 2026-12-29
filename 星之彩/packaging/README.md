@@ -12,6 +12,8 @@ Use the Windows x64 Mono game with Direct3D 11 and BepInEx 5. The live test used
 
 ## Try a setup
 
+**F9 → Split/FX** includes four outfits below Astral. Eclipse pairs a fiery crown with rising gold wings. Tempest combines ice blades with two crossed orbits. Undertow drapes jade fins over violet thorns. Rose Rite scatters petals from butterfly wings. Each outfit replaces your current split, piece settings and particle selection, while keeping edits to the underlying color cards. Use **Aura & Wings → Form** to change the silhouette and motion alone.
+
 **F9 → Split/FX → Astral → Equip set** selects the Aurora card and equips Six Wings, Crown, Oracle Eye, Astral Rift and a background sigil. This replaces the current FX combination and turns off split rendering. To keep your colors, split and particles, toggle individual pieces in **Aura & Wings**. You can layer ripples, flames, lightning, crystals, drifting petals and snapshots of your current skin. With action response on, double jump to unfold the wings or charge to open the eye. These visual settings apply across palettes and are stored locally, outside share codes and profile slots.
 
 In **Split/FX → Details**, choose Wings, Crown, Oracle Eye, Rift or Sigil. Set four colors with the picker or a preset, then select a surface, speed and glow. Each control can follow the hero separately. Idle, Charge and Impact preview only the ornament. The seal opens during charge. A confirmed charged slash contracts the pupil and sends the sigil outwards. Pick one of four patterns in **Sigils** and adjust its size and opacity.
@@ -34,6 +36,8 @@ In **Split/FX → Details**, choose Wings, Crown, Oracle Eye, Rift or Sigil. Set
 Hotkey settings live in `BepInEx/config/local.silksong.starcolor.cfg`. Palettes are stored separately from game saves in `BepInEx/config/StarColor.pal` with the previous save in `.bak`. To remove the mod, use your manager or close the game and remove the manual StarColor plugin folder.
 
 ## 中文使用说明
+
+**F9 → 分块特效** 左侧有四套主题。日蚀圣裁向上收拢金翼，霜雷天罚让双环沿冰刃交错旋转，冥海挽歌让翡翠翼尖在紫色荆棘间起伏，绯樱神祭从蝶翼洒落花瓣。点击主题会替换当前分块、部件配色、材质和粒子，保留各张基础色卡上的编辑。只想换轮廓和动作时，请用 **特效与装扮 → 形态**。
 
 **F9 → 分块特效 → 星渊 → 一键显现** 会选择「极光」色卡，关闭分块，换上六翼、古神光环、神眼、星河裂隙与阵纹。要保留当前配色、分块和粒子，请在「特效与装扮」中逐件开启。水滴涟漪、流焰、电弧、冰晶、花瓣和随当前皮肤变化的残影可叠加。打开动作联动后，二段跳展翼，蓄力或施法睁眼。装扮和分块设置全局共用，独立保存在本机，不随方案位或分享码切换。
 

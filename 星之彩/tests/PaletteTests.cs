@@ -126,7 +126,7 @@ static class PaletteTests
             p.Fx.Paint[FxConfig.WingRow-1].CopyColors(Palette.Presets[7],0);
             p.Fx.Paint[FxConfig.EyeRow-1].Style=4;
             p.Fx.Paint[FxConfig.HaloRow-1].Glow=83;
-            p.Fx.Sigil=2; p.Fx.SigilSize=116; p.Fx.SigilOpacity=71;
+            p.Fx.Sigil=2; p.Fx.SigilSize=116; p.Fx.SigilOpacity=71; p.Fx.Form=AstralForm.Tide;
             p.Save(path);
             var reloaded=Palette.Read(path);
             Require(reloaded.Fx.Serialize()==p.Fx.Serialize(),"fx roundtrip");

@@ -10,7 +10,7 @@ namespace StarColor
     // different UV islands on the same page. No PNGs are needed at startup.
     internal static class AstralArt
     {
-        static Texture2D wings, ring, eye, sparks, particles, seal, sigils;
+        static Texture2D wings, ring, eye, sparks, particles, seal, sigils, presets;
         internal static Texture2D Sparks => Page(ref sparks, "astral.sparks.png");
         static bool preview;
         static int active;
@@ -47,10 +47,17 @@ namespace StarColor
             return Get(bit);
         }
 
+        internal static Texture2D PresetPreview()
+        {
+            preview = true;
+            return Page(ref presets, "astral.presets.png");
+        }
+
         internal static void ClosePreview()
         {
             if (!preview) return;
             preview = false;
+            if (presets) { Object.Destroy(presets); presets = null; }
             Keep(active);
         }
 
@@ -259,7 +266,7 @@ namespace StarColor
             float visualDt = pose.Preview!=0 && dt==0 && frame!=Time.frameCount ? Time.unscaledDeltaTime : dt;
             Heavy = false;
             motion.Step(pose, fx, visualDt);
-            particles?.Step(pose, fx, dt, motion.Energy, Terrain);
+            particles?.Step(pose, fx, dt, motion.Energy, Terrain, motion);
             echoes?.Step(pose, dt, body, page, ramp, fx);
             frame = Time.frameCount;
             int layer = hero.gameObject.layer, sort = body ? body.sortingLayerID : 0, order = body ? body.sortingOrder : 0;

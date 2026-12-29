@@ -1,3 +1,8 @@
+## 1.2.4
+
+- Reworked the four Split/FX outfits as Eclipse, Tempest, Undertow and Rose Rite. Each has a distinct silhouette, particle motion, sigil and five independently editable finishes.
+- Change the wing and halo form separately in Aura & Wings. Existing local palettes and crest bindings are preserved.
+
 ## 1.2.3
 
 - Separate switches, colors and animated surfaces for Six Wings, Crown, Oracle Eye, Astral Rift and background sigils. Each piece can follow the hero or use its own palette, rate and glow.

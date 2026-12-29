@@ -7,8 +7,6 @@ namespace StarColor
     {
         int fxSubTab; // Split, attachments, individual materials, background sigils
 
-        // Cached procedural UI art for Split & FX tab (matches Editor.cs visual richness)
-        Texture2D[] _comboThumbs;
         Texture2D[] _patternIcons;
         Texture2D _splitPreviewTex;
         int _splitPreviewHash;
@@ -16,12 +14,15 @@ namespace StarColor
         static readonly string[] SplitModesZh = { "关闭", "线性", "波浪", "内外核", "条带", "四象限", "菱格", "锯齿", "墨渍" };
         static readonly string[] SplitModesEn = { "Off", "Linear", "Wave", "Radial", "Band", "Cross", "Diamond", "Zigzag", "Blotch" };
 
-        static readonly string[] ComboTitlesZh = { "阴阳双生", "冰火锯齿", "虚空墨渍", "樱雪幻舞" };
-        static readonly string[] ComboTitlesEn = { "Yin-Yang", "Frost/Flame", "Void Blotch", "Sakura Snow" };
-        static readonly string[] ComboHintsZh = { "左白右黑 · 双翼滴落", "3:7锯齿 · 光环拖尾", "斑驳侵蚀 · 电弧残影", "上下波浪 · 双翼花瓣" };
-        static readonly string[] ComboHintsEn = { "B/W Split · Wings · Drip", "3:7 Zigzag · Halo · Trail", "Blotch · Bolts · Ghost", "Wave · Wings · Petals" };
+        static readonly string[] ComboTitlesZh = { "星渊", "日蚀圣裁", "霜雷天罚", "冥海挽歌", "绯樱神祭" };
+        static readonly string[] ComboTitlesEn = { "Astral", "Eclipse", "Tempest", "Undertow", "Rose Rite" };
+        static readonly string[] ComboHintsZh = { "一键显现", "金冕 · 赤焰", "冰刃 · 双轨", "幽潮 · 棘环", "蝶翼 · 飞花" };
+        static readonly string[] ComboHintsEn = { "Equip set", "Solar fire", "Twin orbits", "Tidal veil", "Petal dance" };
+        static readonly string[] FormsZh = { "星渊", "日蚀", "霜雷", "冥海", "绯樱" };
+        static readonly string[] FormsEn = { "Astral", "Solar", "Storm", "Tide", "Rose" };
+        static readonly int[] ComboAccents = { 0x7ce5e0, 0xffc36d, 0x80dfff, 0x70ebc8, 0xffa4c9 };
 
-        static readonly string[] AstralTitlesZh = { "星渊六翼", "古神光环", "深渊神眼", "星河裂隙", "背景阵纹" };
+        static readonly string[] AstralTitlesZh = { "幻光六翼", "古神光环", "深渊神眼", "星河裂隙", "背景阵纹" };
         static readonly string[] AstralTitlesEn = { "Six Wings", "Crown", "Oracle Eye", "Astral Rift", "Sigil" };
         static readonly string[] AstralHintsZh = { "跳跃展翼", "星环公转", "蓄力开眼", "沿轨消散" };
         static readonly string[] AstralHintsEn = { "Unfurl", "Orbit", "Awaken", "Fade" };
@@ -34,17 +35,7 @@ namespace StarColor
 
         void EnsureFxUiAssets()
         {
-            if (_comboThumbs != null) return;
-            _comboThumbs = new Texture2D[4];
-            _comboThumbs[0] = RenderSplitCardTex(156, 56, FxConfig.SplitLinear, 0f, 0f, 0.06f, 0.45f,
-                RGB(0xc4cee0), RGB(0xf5f8ff), RGB(0x090b12), RGB(0x282e42), RGB(0xffffff));
-            _comboThumbs[1] = RenderSplitCardTex(156, 56, FxConfig.SplitZigzag, 0f, -0.18f, 0.08f, 0.65f,
-                RGB(0x1f4f7a), RGB(0x9ee0ff), RGB(0x6e0e22), RGB(0xff5a22), RGB(0xffcf6e));
-            _comboThumbs[2] = RenderSplitCardTex(156, 56, FxConfig.SplitBlotch, 35f, -0.10f, 0.14f, 0.65f,
-                RGB(0x3a1c78), RGB(0xc878ff), RGB(0x090b14), RGB(0x222638), RGB(0xb894ff));
-            _comboThumbs[3] = RenderSplitCardTex(156, 56, FxConfig.SplitWave, 90f, 0f, 0.22f, 0.48f,
-                RGB(0x882055), RGB(0xff8cb8), RGB(0x284e78), RGB(0xd8f4ff), RGB(0xfff0f6));
-
+            if (_patternIcons != null) return;
             _patternIcons = new Texture2D[9];
             for (int m = 0; m < 9; m++)
                 _patternIcons[m] = RenderPatternIconTex(m);
@@ -55,11 +46,6 @@ namespace StarColor
 
         void DisposeFxUi()
         {
-            if (_comboThumbs != null)
-            {
-                for (int i = 0; i < _comboThumbs.Length; i++) if (_comboThumbs[i]) Destroy(_comboThumbs[i]);
-                _comboThumbs = null;
-            }
             if (_patternIcons != null)
             {
                 for (int i = 0; i < _patternIcons.Length; i++) if (_patternIcons[i]) Destroy(_patternIcons[i]);
@@ -113,40 +99,6 @@ namespace StarColor
         {
             float t = Mathf.Clamp01((x - a) / Mathf.Max(0.0001f, b - a));
             return t * t * (3f - 2f * t);
-        }
-
-        static Texture2D RenderSplitCardTex(int w, int h, int mode, float ang, float off, float soft, float seam,
-            Color aDark, Color aLight, Color bDark, Color bLight, Color seamCol)
-        {
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            var px = new Color[w * h];
-            for (int y = 0; y < h; y++)
-            {
-                float ny = (y / (float)(h - 1)) * 2f - 1f;
-                for (int x = 0; x < w; x++)
-                {
-                    float nx = (x / (float)(w - 1)) * 2f - 1f;
-                    float d = EvalSplitDist(mode, nx, ny, ang, off);
-                    float m = SmoothStep(-soft, soft, d);
-                    float grad = Mathf.Clamp01(0.35f + 0.45f * (ny * 0.5f + 0.5f) + 0.2f * Mathf.Sin(nx * 3f + ny * 2f));
-                    Color cA = Color.Lerp(aDark, aLight, grad);
-                    Color cB = Color.Lerp(bDark, bLight, grad);
-                    Color c = Color.Lerp(cA, cB, m);
-                    if (seam > 0.01f)
-                    {
-                        float sw = 0.04f + seam * 0.08f;
-                        float glow = Mathf.Exp(-(d / sw) * (d / sw)) * seam;
-                        c = Color.Lerp(c, seamCol, Mathf.Clamp01(glow));
-                    }
-                    // Subtle dark scrim on left/bottom so crisp white card text is always ultra-legible
-                    float scrim = Mathf.Clamp01(0.42f + (1f - (ny * 0.5f + 0.5f)) * 0.32f);
-                    c = Color.Lerp(c, new Color(0.05f, 0.06f, 0.12f, 1f), scrim * 0.58f);
-                    c.a = 1f;
-                    px[y * w + x] = c;
-                }
-            }
-            tex.SetPixels(px); tex.Apply(false, true);
-            return tex;
         }
 
         static Texture2D RenderPatternIconTex(int mode)
@@ -249,69 +201,15 @@ namespace StarColor
             _splitPreviewTex.Apply(false, false);
         }
 
-        void ApplyComboPreset(int preset)
+        void ApplyComboPreset(AstralForm form)
         {
-            var fx = state.Fx;
-            state.Enabled = true;
-            if (preset == 4)
-            {
-                // Select the user's Aurora card without overwriting their edits.
-                state.Select(3, 0);
-                fx.EquipAstral();
-                fxSubTab = 1;
-                Notify(L("星渊已显现 · 可在部件细调中分别换色", "Astral equipped. Edit pieces in Details."));
-            }
-            else if (preset == 0)
-            {
-                state.Select(4, 0);
-                state.Write(Palette.Hero, 1, 0x9aa4b8);
-                state.Write(Palette.Hero, 2, 0xe2e8f5);
-                state.Write(Palette.Hero, 3, 0xf7faff);
-                state.Write(Palette.Hero, 4, 0xffffff);
-                fx.SplitMode = FxConfig.SplitLinear;
-                fx.SplitAngle = 0; fx.SplitOffset = 0; fx.SplitSoftness = 4; fx.SplitSeam = 40;
-                fx.SplitWorldLock = false; fx.ApplyZoneBPreset(0);
-                fx.AuraMask = FxConfig.AuraDrip | FxConfig.AuraWings;
-                fx.AuraIntensity = 115; fx.AuraScale = 100;
-                Notify(L("已应用「阴阳双生」", "Applied Yin-Yang preset"));
-            }
-            else if (preset == 1)
-            {
-                state.Select(4, 0); state.Reset(Palette.Hero);
-                fx.SplitMode = FxConfig.SplitZigzag;
-                fx.SplitAngle = 0; fx.SplitOffset = -16; fx.SplitSoftness = 8; fx.SplitSeam = 60;
-                fx.SplitWorldLock = false; fx.ApplyZoneBPreset(2);
-                fx.AuraMask = FxConfig.AuraFlame | FxConfig.AuraFrost | FxConfig.AuraTrail | FxConfig.AuraHalo | FxConfig.AuraEye;
-                fx.AuraIntensity = 110; fx.AuraScale = 105;
-                Notify(L("已应用「冰火锯齿」", "Applied Frost/Flame preset"));
-            }
-            else if (preset == 2)
-            {
-                state.Select(5, 0); state.Reset(Palette.Hero);
-                fx.SplitMode = FxConfig.SplitBlotch;
-                fx.SplitAngle = 35; fx.SplitOffset = -8; fx.SplitSoftness = 14; fx.SplitSeam = 65;
-                fx.SplitWorldLock = false; fx.ApplyZoneBPreset(0);
-                fx.AuraMask = FxConfig.AuraDrip | FxConfig.AuraAfterimage | FxConfig.AuraLightning;
-                fx.AuraIntensity = 120; fx.AuraScale = 100;
-                Notify(L("已应用「虚空墨渍」", "Applied Void Blotch preset"));
-            }
-            else if (preset == 3)
-            {
-                state.Select(8, 0); state.Reset(Palette.Hero);
-                fx.SplitMode = FxConfig.SplitWave;
-                fx.SplitAngle = 90; fx.SplitOffset = 0; fx.SplitSoftness = 26; fx.SplitSeam = 45;
-                fx.SplitWorldLock = false; fx.ApplyZoneBPreset(3);
-                fx.AuraMask = FxConfig.AuraWings | FxConfig.AuraPetals | FxConfig.AuraFrost;
-                fx.AuraIntensity = 105; fx.AuraScale = 100;
-                Notify(L("已应用「樱雪幻舞」", "Applied Sakura Snow preset"));
-            }
-            else
-            {
-                fx.Reset();
-                Notify(L("已重置全部分块与附加特效", "Reset all Split & Aura FX"));
-            }
+            AstralPresets.Equip(state, form);
+            fxSubTab = 1;
+            fxCue = 0;
             ResetEditor();
             Changed();
+            Notify(L("已装配「" + ComboTitlesZh[(int)form] + "」 · 可在部件细调中分别换色",
+                     ComboTitlesEn[(int)form] + " equipped. Edit pieces in Details."));
         }
 
         static int CountBits(int mask)
@@ -325,29 +223,28 @@ namespace StarColor
         {
             var fx = state.Fx;
             Text(18, 60, 156, 26, L("主题组合", "Combos"), 15, Ink, false, true);
-            var feature = new Rect(14, 90, 156, 54);
-            Box(14, 90, 156, 54, 8, Hover(feature) ? Focused : new Color32(35, 35, 73, 255));
-            Box(14, 90, 156, 54, 8, Hover(feature) ? Accent : new Color32(117, 113, 185, 255), 1.3f);
-            if (Event.current.type == EventType.Repaint)
-                GUI.DrawTextureWithTexCoords(new Rect(22, 102, 54, 29),
-                    AstralArt.Preview(FxConfig.AuraTrail), new Rect(0, .482f, 1, .518f));
-            Text(81, 95, 86, 22, L("星渊", "Astral"), 15, Ink, false, true);
-            Text(81, 117, 86, 20, L("一键显现", "Equip set"), 12, Accent);
-            if (Click(feature)) { ApplyComboPreset(4); return; }
-
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < ComboTitlesZh.Length; i++)
             {
-                int y = 152 + i * 64;
-                var r = new Rect(14, y, 156, 58);
+                int y = i == 0 ? 90 : 152 + (i-1)*64;
+                var r = new Rect(14, y, 156, i == 0 ? 54 : 58);
                 bool hot = Hover(r);
-                if (hot) Box(r.x - 2, r.y - 2, r.width + 4, r.height + 4, 9, Lilac, 1.4f);
-                if (Event.current.type == EventType.Repaint && _comboThumbs[i])
-                    GUI.DrawTexture(r, _comboThumbs[i]);
-                else Box(r.x, r.y, r.width, r.height, 7, Panel);
-                Box(r.x, r.y, r.width, r.height, 7, new Color32(255, 255, 255, 28), 1f);
-                Text(r.x + 10, r.y + 7, 136, 22, (en ? ComboTitlesEn : ComboTitlesZh)[i], 14, Color.white, false, true);
-                Text(r.x + 10, r.y + 30, 136, 18, (en ? ComboHintsEn : ComboHintsZh)[i], 11, new Color32(226, 234, 248, 225));
-                if (Click(r)) { ApplyComboPreset(i); return; }
+                Color accent = RGB(ComboAccents[i]);
+                Box(r.x, y, r.width, r.height, 8, i == 0 ? new Color32(35,35,73,255) : new Color32(8,12,26,255));
+                if (Event.current.type == EventType.Repaint) {
+                    if (i == 0)
+                        GUI.DrawTextureWithTexCoords(new Rect(22,102,54,29),
+                            AstralArt.Preview(FxConfig.AuraTrail), new Rect(0,.482f,1,.518f));
+                    else {
+                        int cell = i-1;
+                        GUI.DrawTextureWithTexCoords(new Rect(17,y+3,65,52),AstralArt.PresetPreview(),
+                            new Rect((cell%2)*.5f,(1-cell/2)*.5f,.5f,.5f));
+                    }
+                }
+                if (hot) Box(r.x, y, r.width, r.height, 8, new Color(1,1,1,.07f));
+                Box(r.x, y, r.width, r.height, 8, hot ? accent : Color.Lerp(Stroke,accent,.35f), hot ? 1.5f : 1f);
+                Text(84, y+6, 84, 23, (en ? ComboTitlesEn : ComboTitlesZh)[i], 14, Ink, false, true);
+                Text(84, y+29, 84, 20, (en ? ComboHintsEn : ComboHintsZh)[i], 12, accent);
+                if (Click(r)) { ApplyComboPreset((AstralForm)i); return; }
             }
 
             // Clean divider + status readout
@@ -364,7 +261,11 @@ namespace StarColor
 
             if (Button(14, 460, 156, 34, L("重置分块与特效", "Reset all FX"), false, true, 13))
             {
-                ApplyComboPreset(99);
+                fx.Reset();
+                fxCue = 0;
+                ResetEditor();
+                Changed();
+                Notify(L("已重置全部分块与附加特效", "Reset all Split & Aura FX"));
                 return;
             }
         }
@@ -396,7 +297,7 @@ namespace StarColor
             }
             Footer(AuraEffects.AstralFailed ? L("装扮加载失败，可关闭所有装扮后重试。", "Turn off all FX to retry.") :
                 fxSubTab==0 ? L("拖动左侧预览球可直接旋转角度，分块随角色身姿变化。", "Drag the orb to rotate the split angle.") :
-                fxSubTab==1 ? L("点选部件开启或关闭，在「部件细调」中单独调整配色和动态材质。", "Toggle pieces here. Use Details for colors and materials.") :
+                fxSubTab==1 ? L("切换形态只改变翼形和光环运动，保留当前配色、阵纹和粒子。", "Forms change wing and halo motion while keeping colors, sigils and particles.") :
                 fxSubTab==2 ? L("编辑色值会独立保存当前部件的配色。颜色和材质均可单独跟随角色。", "Colors and surfaces can follow the hero independently. Close to save.") :
                 L("阵纹可单独开启。启用动作联动后，蓄力收拢，重击向外扩散。", "Sigils can work alone. Action response contracts on charge and expands on release."));
         }
@@ -514,7 +415,13 @@ namespace StarColor
             Color tintA = RGB(state.Current[heroOff + 3]);
             Color tintB = fx.SplitMode != 0 ? RGB(fx.CurrentZoneB[2]) : tintA;
 
-            Text(X,98,260,22,L("星渊装扮","Astral attachments"),14,Ink,false,true);
+            Text(X,94,45,30,L("形态","Form"),13,Ink,false,true);
+            for (int i=0; i<FormsZh.Length; i++) {
+                if (Choice(X+45,94,364,FormsZh.Length,i,(en ? FormsEn : FormsZh)[i],(int)fx.Form==i)) {
+                    fx.Form = (AstralForm)i;
+                    Changed();
+                }
+            }
             if(Button(Right-120,96,120,26,L("分别调色","Edit pieces"),false,true,13)) {
                 EditPiece(fxPiece); return;
             }

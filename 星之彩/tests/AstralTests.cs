@@ -30,6 +30,7 @@ static class AstralTests
         Check(FxConfig.Parse("#FX:0,0,0,8,35,0,0,0,0,128,100,100,1,1").AuraMask==
               (FxConfig.AuraEye|FxConfig.AuraHalo), "old crown carries its eye");
         PieceTest();
+        OutfitTest();
         fx.EquipAstral();
         Check(fx.AuraMask==(FxConfig.AstralMask|FxConfig.AuraSigil) && fx.SplitMode==0 && fx.AuraActionBoost, "astral preset");
         foreach(int fps in new[]{30,60,120,240}) {
@@ -103,6 +104,83 @@ static class AstralTests
             }
         }
         Console.WriteLine("PASS Astral 30/60/120/240 Hz, config, pose, masks, mesh, no managed allocations in motion loop");
+    }
+
+    static void OutfitTest()
+    {
+        var state = new Palette();
+        for (int card=0; card<state.Cards.Length; card++) {
+            state.Select(card,0);
+            state.Write(Palette.Hero,2,0x123400+card);
+        }
+        state.SaveSlot(0);
+        state.Link("test",state.Current);
+        var fx = state.Fx;
+        fx.SplitApplyMoves = true;
+        int sigils=0, patterns=0;
+        for (int i=1; i<=4; i++) {
+            var form=(AstralForm)i;
+            AstralPresets.Equip(state,form);
+            int fullSet=FxConfig.AstralMask | FxConfig.AuraSigil;
+            Check(state.Enabled && fx.Form==form && (fx.AuraMask&fullSet)==fullSet &&
+                  (fx.AuraMask&FxConfig.ParticleMask)!=0 && fx.AuraActionBoost && fx.SplitApplyMoves,"complete outfit");
+            Check(fx.SplitMode!=0 && (patterns&(1<<fx.SplitMode))==0,"distinct split");
+            patterns|=1<<fx.SplitMode;
+            sigils|=1<<fx.Sigil;
+            foreach (var piece in fx.Paint)
+                Check(piece.Colors?.Length==4 && piece.Style>=0 && piece.Glow>0 && piece.Speed>0,"authored piece");
+            string saved=fx.Serialize();
+            Check(fx.Clone().Serialize()==saved,"outfit round trip");
+            string legacy=saved.Substring(0,saved.LastIndexOf(','));
+            Check(FxConfig.Parse(legacy).Form==AstralForm.Astral &&
+                  FxConfig.Parse(legacy+",99").Form==AstralForm.Astral,"legacy or unknown formation");
+            fx.Paint[0].Colors[1]=0;
+            fx.SigilOpacity=10;
+            fx.AuraMask=0;
+            AstralPresets.Equip(state,form);
+            Check(fx.Serialize()==saved,"restore preset without leaking edits");
+            foreach (int fps in new[]{30,60,120,240}) {
+                var motion=new AstralMotion();
+                var particles=new AstralParticles();
+                var pose=new AstralPose { Top=1.6f };
+                float dt=1f/fps;
+                for (int j=0;j<fps*3;j++) {
+                    pose.Charged=j>=fps/2 && j<fps;
+                    pose.Heavy=j==fps;
+                    pose.Dash=j>=2*fps;
+                    pose.Vx=pose.Dash?17:0;
+                    pose.X+=pose.Vx*dt;
+                    motion.Step(pose,fx,dt);
+                    particles.Step(pose,fx,dt,motion.Energy,null,motion);
+                    Check(motion.Crown.Count==(form==AstralForm.Tempest?8:4),"orbit count");
+                    if(j==fps)Check(motion.Sigil.Count==8 && motion.Eye.Count>0,"impact flare");
+                    Geometry(motion.Wings); Geometry(motion.Crown); Geometry(motion.Sparks);
+                    Geometry(motion.Sigil); Geometry(motion.Wake.Strip); Geometry(particles.Strip);
+                }
+                long before=GC.GetAllocatedBytesForCurrentThread();
+                for (int j=0;j<500;j++) {
+                    pose.X+=pose.Vx*dt;
+                    motion.Step(pose,fx,dt);
+                    particles.Step(pose,fx,dt,motion.Energy,null,motion);
+                }
+                Check(GC.GetAllocatedBytesForCurrentThread()==before,"outfit motion and particle allocations");
+                fx.AuraMask^=FxConfig.AuraWings;
+                motion.Step(pose,fx,dt);
+                for (int j=0;j<fps;j++) particles.Step(pose,fx,dt,0,null,motion);
+                Check(motion.Wings.Count==0 && particles.Strip.Count>0,"independent emitter without wings");
+                fx.AuraMask^=FxConfig.AuraWings;
+            }
+        }
+        Check(sigils==15,"distinct sigils");
+        AstralPresets.Equip(state,AstralForm.Astral);
+        var baseline=new FxConfig { SplitApplyMoves=true };
+        baseline.EquipAstral();
+        Check(fx.Serialize()==baseline.Serialize() && state.Index==3,"clean return to Astral");
+        for (int i=0;i<state.Cards.Length;i++)
+            Check(state.Cards[i][Palette.Offset(Palette.Hero)+2]==0x123400+i,"leave hero edits intact");
+        Check(Palette.Encode(state.Slots[0])==Palette.Encode(state.Cards[state.Cards.Length-1]) &&
+              Palette.Encode(state.Linked("test"))==Palette.Encode(state.Slots[0]),"profiles and links intact");
+        Console.WriteLine("PASS four outfits, independent colors, legacy saves, 30/60/120/240 Hz and no per-frame allocations");
     }
 
     static void PieceTest()

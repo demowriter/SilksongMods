@@ -3,6 +3,9 @@ using System.Globalization;
 
 namespace StarColor
 {
+    // Appended to #FX. Zero keeps the original Astral rig for old saves.
+    internal enum AstralForm { Astral, Eclipse, Tempest, Tide, Blossom }
+
     internal sealed class AstralPaint
     {
         // -1 follows the hero. RGB and surface inheritance are independent.
@@ -69,6 +72,7 @@ namespace StarColor
             new AstralPaint(), new AstralPaint(), new AstralPaint(), new AstralPaint(), new AstralPaint()
         };
         internal int Sigil, SigilSize = 100, SigilOpacity = 60;
+        internal AstralForm Form;
 
         // Built-in quick Zone-B swatches (index 0 = Pure Black, 1 = Pure White, 2..9 = vibrant themes)
         internal static readonly string[] ZoneBNamesZh = { "玄黑", "圣白", "血焰", "霜月", "紫霆", "鎏金", "碧潮", "绯樱" };
@@ -106,10 +110,11 @@ namespace StarColor
 
         internal void EquipAstral()
         {
-            AuraActionBoost = true;
+            // An outfit replaces the other outfit's materials as well as its mask.
+            bool moves = SplitApplyMoves;
+            Reset();
+            SplitApplyMoves = moves;
             AuraMask = AstralMask | AuraSigil;
-            AuraIntensity = AuraScale = 100;
-            SplitMode = SplitOff;
         }
 
         internal int[] CurrentZoneB => ZoneBSwatches[Math.Max(0, Math.Min(ZoneBSwatches.Length - 1, SplitZoneB))];
@@ -138,6 +143,7 @@ namespace StarColor
             AuraScale = 100;
             AuraActionBoost = true;
             Sigil = 0; SigilSize = 100; SigilOpacity = 60;
+            Form = AstralForm.Astral;
             foreach (var paint in Paint) paint.Reset();
         }
 
@@ -147,7 +153,7 @@ namespace StarColor
                    $"{(SplitWorldLock ? 1 : 0)},{(SplitApplyMoves ? 1 : 0)},{SplitZoneB},{SplitZoneBStyle}," +
                    $"{AuraMask},{AuraIntensity},{AuraScale},{(AuraActionBoost ? 1 : 0)},1,{Sigil},{SigilSize},{SigilOpacity}";
             foreach (var paint in Paint) line += paint.Encode();
-            return line;
+            return line + "," + (int)Form;
         }
 
         internal static FxConfig Parse(string line)
@@ -191,6 +197,10 @@ namespace StarColor
                 int[] colors = new int[4];
                 for (int i=0; i<4; i++) colors[i] = Read(cursor++,-1,-1,0xffffff);
                 if (Array.IndexOf(colors,-1) < 0) paint.Colors = colors;
+            }
+            if (cursor == 17 + fx.Paint.Length*7 && parts.Length > cursor) {
+                int form = Read(cursor,0,0,int.MaxValue);
+                if (form <= (int)AstralForm.Blossom) fx.Form = (AstralForm)form;
             }
             return fx;
         }

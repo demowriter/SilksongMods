@@ -30,9 +30,10 @@ namespace StarColor
             Array.Clear(emit, 0, emit.Length);
         }
 
-        Seed Spawn(int kind, AstralPose p, float scale, bool split, bool flip)
+        Seed Spawn(int kind, AstralPose p, float scale, FxConfig fx, AstralMotion motion)
         {
             float side = R() < .5f ? -1 : 1;
+            bool split = fx.SplitMode != 0, flip = !fx.SplitWorldLock && p.Mirrored;
             var s = new Seed {
                 Kind = kind, Phase = R() * 6.28f, Zone = split && (side > 0) != flip ? 1 : 0,
                 X = p.X + side * (.25f + .32f * R()), Y = p.Y + .6f * R(),
@@ -56,10 +57,26 @@ namespace StarColor
                     s.Life = 1.35f + .44f * R();
                     break;
             }
+            // Retain the original body emitters when a wing is toggled off.
+            if (motion != null && motion.Wings.Count != 0 && fx.Form != AstralForm.Astral &&
+                (fx.Form == AstralForm.Eclipse && kind == FxConfig.AuraFlame ||
+                 fx.Form == AstralForm.Tempest && (kind == FxConfig.AuraLightning || kind == FxConfig.AuraFrost) ||
+                 fx.Form == AstralForm.Tide && kind == FxConfig.AuraDrip ||
+                 fx.Form == AstralForm.Blossom && kind == FxConfig.AuraPetals)) {
+                int blade = kind == FxConfig.AuraDrip ? 0 : rng.Next(3);
+                motion.WingPoint(side>0, blade, .43f + .55f*R(), out float x, out float y);
+                s.X = p.X + x;
+                s.Y = p.Y + y;
+                if (kind == FxConfig.AuraPetals) {
+                    s.Size *= 1.43f;
+                    s.Dx *= .52f;
+                }
+                if (kind == FxConfig.AuraFlame) s.Size *= .77f;
+            }
             return s;
         }
 
-        internal void Step(AstralPose p, FxConfig fx, float dt, float energy, Floor floor)
+        internal void Step(AstralPose p, FxConfig fx, float dt, float energy, Floor floor, AstralMotion motion = null)
         {
             if (dt < 0 || dt > .1f || Abs(p.X-lastX) > 6 || Abs(p.Y-lastY) > 6) Clear();
             lastX = p.X; lastY = p.Y;
@@ -72,7 +89,7 @@ namespace StarColor
                 emit[i] += Rate[i] * dt * rate;
                 while (emit[i] >= 1) {
                     if (count < Limit)
-                        pool[count++] = Spawn(kind, p, scale, fx.SplitMode != 0, !fx.SplitWorldLock && p.Mirrored);
+                        pool[count++] = Spawn(kind, p, scale, fx, motion);
                     emit[i]--;
                 }
             }
