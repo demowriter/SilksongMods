@@ -15,25 +15,41 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SPI_SETCURSORS, SYSTEM_CURSOR_ID, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
 };
 
-/// All standard Windows 10/11 system cursor slots to replace so native cursor shapes
-/// (text I-beam, link hand, resize arrows, busy spinner, forbidden, help, etc.) do not pop back out.
-const ALL_SYSTEM_CURSOR_IDS: &[SYSTEM_CURSOR_ID] = &[
-    OCR_NORMAL,               // 32512: Normal arrow
-    OCR_IBEAM,                // 32513: Text select (I-beam)
-    OCR_WAIT,                 // 32514: Busy spinner
-    OCR_CROSS,                // 32515: Precision crosshair
-    OCR_UP,                   // 32516: Alternate select up arrow
-    OCR_SIZENWSE,             // 32642: Diagonal resize 1
-    OCR_SIZENESW,             // 32643: Diagonal resize 2
-    OCR_SIZEWE,               // 32644: Horizontal resize
-    OCR_SIZENS,               // 32645: Vertical resize
-    OCR_SIZEALL,              // 32646: Move / 4-way resize
-    OCR_NO,                   // 32648: Unavailable / forbidden
-    OCR_HAND,                 // 32649: Link select hand
-    OCR_APPSTARTING,          // 32650: Working in background
-    SYSTEM_CURSOR_ID(32651),  // OCR_HELP: Help select
-    SYSTEM_CURSOR_ID(32671),  // OCR_PIN: Location select (Win10/11)
-    SYSTEM_CURSOR_ID(32672),  // OCR_PERSON: Person select (Win10/11)
+/// Distinct Silksong mini bone-needle cursor shapes so every interaction
+/// (text editing, border resizing, link hovering, moving, busy, forbidden) has clear visual feedback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NeedleVariant {
+    Normal,
+    LinkHand,
+    TextEdit,
+    ResizeWE,
+    ResizeNS,
+    ResizeNWSE,
+    ResizeNESW,
+    MoveAll,
+    Crosshair,
+    Forbidden,
+    Busy,
+}
+
+/// All 16 standard Windows 10/11 system cursor slots mapped to their cohesive Silksong bone-needle variant.
+const SYSTEM_CURSOR_SLOTS: &[(SYSTEM_CURSOR_ID, NeedleVariant)] = &[
+    (OCR_NORMAL, NeedleVariant::Normal),               // 32512: Normal arrow
+    (OCR_IBEAM, NeedleVariant::TextEdit),              // 32513: Text select (I-beam)
+    (OCR_WAIT, NeedleVariant::Busy),                   // 32514: Busy spinner
+    (OCR_CROSS, NeedleVariant::Crosshair),             // 32515: Precision crosshair
+    (OCR_UP, NeedleVariant::Normal),                   // 32516: Alternate select up arrow
+    (OCR_SIZENWSE, NeedleVariant::ResizeNWSE),         // 32642: Diagonal resize ↖↘
+    (OCR_SIZENESW, NeedleVariant::ResizeNESW),         // 32643: Diagonal resize ↗↙
+    (OCR_SIZEWE, NeedleVariant::ResizeWE),             // 32644: Horizontal resize ←→
+    (OCR_SIZENS, NeedleVariant::ResizeNS),             // 32645: Vertical resize ↑↓
+    (OCR_SIZEALL, NeedleVariant::MoveAll),             // 32646: 4-way move ┼
+    (OCR_NO, NeedleVariant::Forbidden),                // 32648: Unavailable / forbidden
+    (OCR_HAND, NeedleVariant::LinkHand),               // 32649: Link select hand
+    (OCR_APPSTARTING, NeedleVariant::Busy),            // 32650: Working in background
+    (SYSTEM_CURSOR_ID(32651), NeedleVariant::Normal),  // OCR_HELP: Help select
+    (SYSTEM_CURSOR_ID(32671), NeedleVariant::Normal),  // OCR_PIN: Location select
+    (SYSTEM_CURSOR_ID(32672), NeedleVariant::Normal),  // OCR_PERSON: Person select
 ];
 
 /// Contextual desktop activity detected from the active Win32 cursor shape and foreground window.
@@ -143,86 +159,310 @@ pub fn install_panic_restore_hook() {
     }));
 }
 
-/// Creates a crisp, 4×4 supersampled 18×18 Silksong-inspired mini bone-needle micro-cursor
-/// (hotspot at top-left tip `(1, 1)`, silver-white blade + Hornet crimson tail accent + dark outline),
-/// providing high contrast on both light and dark screens without stealing focus from the character.
-fn create_mini_needle_cursor() -> Result<HCURSOR, String> {
-    const SIZE: i32 = 18;
-    const INV_SQRT2: f32 = std::f32::consts::FRAC_1_SQRT_2;
+#[inline]
+fn sd_segment(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
+    let pax = px - ax;
+    let pay = py - ay;
+    let bax = bx - ax;
+    let bay = by - ay;
+    let denom = bax * bax + bay * bay;
+    let h = if denom > 1e-6 {
+        ((pax * bax + pay * bay) / denom).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (pax - bax * h).hypot(pay - bay * h)
+}
 
-    let sample_needle = |px: f32, py: f32| -> (f32, f32, f32, f32) {
-        // Axis from sharp tip (1.3, 1.3) pointing down-right at 45°
-        let rx = px - 1.3;
-        let ry = py - 1.3;
-        let s = (rx + ry) * INV_SQRT2;
-        let t = (-rx + ry) * INV_SQRT2;
-        let abs_t = t.abs();
+/// Signed distance for a symmetric double-ended bone-needle along local X axis (centered at 0,0).
+#[inline]
+fn sd_double_needle(lx: f32, ly: f32, half_len: f32) -> f32 {
+    let ax = lx.abs();
+    let ay = ly.abs();
+    if ax > half_len {
+        return (ax - half_len).hypot(ay);
+    }
+    // Sharp tapered tips at |x| = half_len, subtle flare near arrow barb, slim waist near center
+    let dist_from_tip = half_len - ax;
+    let half_w = if dist_from_tip < 3.4 {
+        0.12 + (dist_from_tip / 3.4).powf(0.85) * 2.35
+    } else if dist_from_tip < 4.6 {
+        2.47 - ((dist_from_tip - 3.4) / 1.2) * 1.42
+    } else {
+        1.05
+    };
+    ay - half_w
+}
 
-        // 1. Sleek tapered bone-needle blade (s in 0..10.6)
-        let blade_sdf = if s < 0.0 {
-            (rx * rx + ry * ry).sqrt()
-        } else if s <= 10.6 {
-            let half_w = if s < 7.8 {
-                0.15 + (s / 7.8).powf(0.82) * 2.05
+/// Evaluates analytic RGBA (0..=1) for a specific Silksong bone-needle cursor variant.
+fn sample_variant(variant: NeedleVariant, px: f32, py: f32) -> (f32, f32, f32, f32) {
+    const OUTLINE: (f32, f32, f32, f32) = (0.08, 0.07, 0.11, 0.96);
+    const IVORY_HI: (f32, f32, f32, f32) = (0.99, 0.99, 1.00, 1.0);
+    const IVORY_MID: (f32, f32, f32, f32) = (0.91, 0.93, 0.97, 1.0);
+    const IVORY_LO: (f32, f32, f32, f32) = (0.75, 0.79, 0.87, 1.0);
+    const CRIMSON: (f32, f32, f32, f32) = (0.86, 0.15, 0.25, 1.0);
+    const CRIMSON_HI: (f32, f32, f32, f32) = (1.00, 0.44, 0.50, 1.0);
+    const SHADOW: (f32, f32, f32, f32) = (0.0, 0.0, 0.0, 0.26);
+    const CLEAR: (f32, f32, f32, f32) = (0.0, 0.0, 0.0, 0.0);
+
+    match variant {
+        NeedleVariant::Normal | NeedleVariant::LinkHand | NeedleVariant::Busy => {
+            let angle: f32 = if variant == NeedleVariant::LinkHand {
+                36.0_f32.to_radians() // slightly steeper energetic angle on hoverable links
             } else {
-                2.20 - ((s - 7.8) / 2.8) * 1.15
+                45.0_f32.to_radians()
             };
-            abs_t - half_w
-        } else {
-            let ds = s - 10.6;
-            let dt = (abs_t - 1.05).max(0.0);
-            (ds * ds + dt * dt).sqrt()
-        };
+            let (sin_a, cos_a) = angle.sin_cos();
 
-        // 2. Crimson silk pommel jewel at tail (centered at s = 12.6, t = 0)
-        let ps = s - 12.6;
-        let pommel_sdf = (ps * ps + t * t).sqrt() - 2.15;
-        let shape_sdf = blade_sdf.min(pommel_sdf);
+            let eval_sdf = |x: f32, y: f32| -> (f32, f32, f32, f32) {
+                let rx = x - 1.3;
+                let ry = y - 1.3;
+                let s = rx * cos_a + ry * sin_a;
+                let t = -rx * sin_a + ry * cos_a;
+                let abs_t = t.abs();
 
-        if shape_sdf <= 0.0 {
-            if pommel_sdf <= 0.0 && pommel_sdf < blade_sdf + 0.35 {
-                let hl = (ps + 0.6).hypot(t + 0.6);
-                if hl < 0.85 {
-                    (1.00, 0.42, 0.48, 1.0) // bright crimson highlight
+                let blade = if s < 0.0 {
+                    rx.hypot(ry)
+                } else if s <= 10.6 {
+                    let hw = if s < 7.8 {
+                        0.15 + (s / 7.8).powf(0.82) * 2.05
+                    } else {
+                        2.20 - ((s - 7.8) / 2.8) * 1.15
+                    };
+                    abs_t - hw
                 } else {
-                    (0.84, 0.14, 0.24, 1.0) // deep Hornet crimson
-                }
-            } else if t < -0.15 {
-                (0.98, 0.99, 1.00, 1.0) // bright silver-ivory bevel
-            } else if t < 0.35 {
-                (0.92, 0.94, 0.98, 1.0) // center ridge glint
-            } else {
-                (0.76, 0.80, 0.87, 1.0) // cool metallic bevel
-            }
-        } else if shape_sdf <= 1.15 {
-            (0.08, 0.07, 0.11, 0.96) // crisp dark outline
-        } else {
-            // Subtle drop shadow offset slightly down-right
-            let srx = (px - 0.8) - 1.3;
-            let sry = (py - 1.0) - 1.3;
-            let ss = (srx + sry) * INV_SQRT2;
-            let st = (-srx + sry) * INV_SQRT2;
-            let s_blade = if ss < 0.0 {
-                (srx * srx + sry * sry).sqrt()
-            } else if ss <= 10.6 {
-                let hw = if ss < 7.8 {
-                    0.15 + (ss / 7.8).powf(0.82) * 2.05
-                } else {
-                    2.20 - ((ss - 7.8) / 2.8) * 1.15
+                    (s - 10.6).hypot((abs_t - 1.05).max(0.0))
                 };
-                st.abs() - hw
-            } else {
-                let ds = ss - 10.6;
-                let dt = (st.abs() - 1.05).max(0.0);
-                (ds * ds + dt * dt).sqrt()
+                let pommel = (s - 12.6).hypot(t) - 2.15;
+                (blade, pommel, s, t)
             };
-            let s_pommel = (ss - 12.6).hypot(st) - 2.15;
-            if s_blade.min(s_pommel) <= 1.4 {
-                (0.0, 0.0, 0.0, 0.28)
+
+            let (blade, pommel, s, t) = eval_sdf(px, py);
+            let mut shape = blade.min(pommel);
+
+            // Busy variant adds a crisp crimson-ivory silk ring beside the tail
+            let ring_sdf = if variant == NeedleVariant::Busy {
+                let d = (px - 13.5).hypot(py - 5.5);
+                (d - 2.4).abs() - 0.85
             } else {
-                (0.0, 0.0, 0.0, 0.0)
+                99.0
+            };
+            shape = shape.min(ring_sdf);
+
+            if shape <= 0.0 {
+                if variant == NeedleVariant::Busy && ring_sdf <= 0.0 {
+                    if px > 13.5 {
+                        CRIMSON_HI
+                    } else {
+                        IVORY_HI
+                    }
+                } else if pommel <= 0.0 && pommel < blade + 0.35 {
+                    let hl = (s - 12.0).hypot(t + 0.6);
+                    if hl < 0.85 {
+                        CRIMSON_HI
+                    } else {
+                        CRIMSON
+                    }
+                } else if variant == NeedleVariant::LinkHand && s < 3.6 {
+                    // Glowing crimson tip on clickable links/buttons
+                    if t < 0.0 {
+                        CRIMSON_HI
+                    } else {
+                        CRIMSON
+                    }
+                } else if t < -0.15 {
+                    IVORY_HI
+                } else if t < 0.35 {
+                    IVORY_MID
+                } else {
+                    IVORY_LO
+                }
+            } else if shape <= 1.15 {
+                OUTLINE
+            } else {
+                let (sb, sp, _, _) = eval_sdf(px - 0.8, py - 1.0);
+                if sb.min(sp) <= 1.4 {
+                    SHADOW
+                } else {
+                    CLEAR
+                }
             }
         }
+
+        NeedleVariant::TextEdit => {
+            // Vertical slender bone-needle I-beam centered at (9.5, 9.5) with flared serifs & crimson core dot
+            let eval_sdf = |x: f32, y: f32| -> (f32, f32) {
+                let cx = x - 9.5;
+                let cy = y - 9.5;
+                let shaft = sd_segment(cx, cy, 0.0, -6.5, 0.0, 6.5) - 0.85;
+                let top_serif = sd_segment(cx, cy, -3.2, -6.7, 3.2, -6.7) - 0.80;
+                let bot_serif = sd_segment(cx, cy, -3.2, 6.7, 3.2, 6.7) - 0.80;
+                let center_dot = cx.hypot(cy) - 1.65;
+                (shaft.min(top_serif).min(bot_serif), center_dot)
+            };
+
+            let (beam, dot) = eval_sdf(px, py);
+            let shape = beam.min(dot);
+            if shape <= 0.0 {
+                if dot <= 0.0 {
+                    if px < 9.5 && py < 9.5 {
+                        CRIMSON_HI
+                    } else {
+                        CRIMSON
+                    }
+                } else if px < 9.5 {
+                    IVORY_HI
+                } else {
+                    IVORY_LO
+                }
+            } else if shape <= 1.1 {
+                OUTLINE
+            } else {
+                let (sb, sd) = eval_sdf(px - 0.7, py - 0.9);
+                if sb.min(sd) <= 1.25 {
+                    SHADOW
+                } else {
+                    CLEAR
+                }
+            }
+        }
+
+        NeedleVariant::ResizeWE
+        | NeedleVariant::ResizeNS
+        | NeedleVariant::ResizeNWSE
+        | NeedleVariant::ResizeNESW => {
+            let angle: f32 = match variant {
+                NeedleVariant::ResizeWE => 0.0,
+                NeedleVariant::ResizeNS => std::f32::consts::FRAC_PI_2,
+                NeedleVariant::ResizeNWSE => std::f32::consts::FRAC_PI_4,
+                NeedleVariant::ResizeNESW => -std::f32::consts::FRAC_PI_4,
+                _ => 0.0,
+            };
+            let (sin_a, cos_a) = angle.sin_cos();
+
+            let eval_sdf = |x: f32, y: f32| -> (f32, f32, f32) {
+                let dx = x - 9.5;
+                let dy = y - 9.5;
+                let lx = dx * cos_a + dy * sin_a;
+                let ly = -dx * sin_a + dy * cos_a;
+                let needle = sd_double_needle(lx, ly, 7.6);
+                // Crimson diamond knot right at the center of the border
+                let diamond = (lx.abs() + ly.abs()) * 0.707 - 1.85;
+                (needle, diamond, ly)
+            };
+
+            let (needle, diamond, ly) = eval_sdf(px, py);
+            let shape = needle.min(diamond);
+            if shape <= 0.0 {
+                if diamond <= 0.0 {
+                    if ly < 0.0 {
+                        CRIMSON_HI
+                    } else {
+                        CRIMSON
+                    }
+                } else if ly < 0.0 {
+                    IVORY_HI
+                } else {
+                    IVORY_LO
+                }
+            } else if shape <= 1.1 {
+                OUTLINE
+            } else {
+                let (sn, sd, _) = eval_sdf(px - 0.7, py - 0.9);
+                if sn.min(sd) <= 1.25 {
+                    SHADOW
+                } else {
+                    CLEAR
+                }
+            }
+        }
+
+        NeedleVariant::MoveAll => {
+            // 4-way crossed double bone-needles centered at (9.5, 9.5)
+            let eval_sdf = |x: f32, y: f32| -> (f32, f32) {
+                let dx = x - 9.5;
+                let dy = y - 9.5;
+                let h = sd_double_needle(dx, dy, 7.4);
+                let v = sd_double_needle(dy, dx, 7.4);
+                let diamond = (dx.abs() + dy.abs()) * 0.707 - 2.05;
+                (h.min(v), diamond)
+            };
+
+            let (cross, diamond) = eval_sdf(px, py);
+            let shape = cross.min(diamond);
+            if shape <= 0.0 {
+                if diamond <= 0.0 {
+                    if px < 9.5 && py < 9.5 {
+                        CRIMSON_HI
+                    } else {
+                        CRIMSON
+                    }
+                } else if px + py < 19.0 {
+                    IVORY_HI
+                } else {
+                    IVORY_LO
+                }
+            } else if shape <= 1.05 {
+                OUTLINE
+            } else {
+                let (sc, sd) = eval_sdf(px - 0.7, py - 0.9);
+                if sc.min(sd) <= 1.2 {
+                    SHADOW
+                } else {
+                    CLEAR
+                }
+            }
+        }
+
+        NeedleVariant::Crosshair => {
+            let cx = px - 9.5;
+            let cy = py - 9.5;
+            let h1 = sd_segment(cx, cy, -7.2, 0.0, -2.5, 0.0) - 0.75;
+            let h2 = sd_segment(cx, cy, 2.5, 0.0, 7.2, 0.0) - 0.75;
+            let v1 = sd_segment(cx, cy, 0.0, -7.2, 0.0, -2.5) - 0.75;
+            let v2 = sd_segment(cx, cy, 0.0, 2.5, 0.0, 7.2) - 0.75;
+            let arms = h1.min(h2).min(v1).min(v2);
+            let dot = cx.hypot(cy) - 1.25;
+            let shape = arms.min(dot);
+            if shape <= 0.0 {
+                if dot <= 0.0 {
+                    CRIMSON_HI
+                } else {
+                    IVORY_HI
+                }
+            } else if shape <= 1.0 {
+                OUTLINE
+            } else {
+                CLEAR
+            }
+        }
+
+        NeedleVariant::Forbidden => {
+            let cx = px - 9.5;
+            let cy = py - 9.5;
+            let ring = (cx.hypot(cy) - 5.6).abs() - 1.15;
+            let slash = sd_segment(cx, cy, -3.9, -3.9, 3.9, 3.9) - 1.0;
+            let shape = ring.min(slash);
+            if shape <= 0.0 {
+                if cx + cy < 0.0 {
+                    CRIMSON_HI
+                } else {
+                    CRIMSON
+                }
+            } else if shape <= 1.05 {
+                OUTLINE
+            } else {
+                CLEAR
+            }
+        }
+    }
+}
+
+/// Builds a 4×4 supersampled 32-bit premultiplied BGRA Win32 cursor for the requested bone-needle variant.
+fn create_needle_cursor(variant: NeedleVariant) -> Result<HCURSOR, String> {
+    let (size, hx, hy) = match variant {
+        NeedleVariant::Normal | NeedleVariant::LinkHand | NeedleVariant::Busy => (18i32, 1u32, 1u32),
+        _ => (19i32, 9u32, 9u32),
     };
 
     unsafe {
@@ -234,8 +474,8 @@ fn create_mini_needle_cursor() -> Result<HCURSOR, String> {
         let bmi = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: SIZE,
-                biHeight: -SIZE, // top-down
+                biWidth: size,
+                biHeight: -size, // top-down
                 biPlanes: 1,
                 biBitCount: 32,
                 biCompression: BI_RGB.0,
@@ -256,12 +496,12 @@ fn create_mini_needle_cursor() -> Result<HCURSOR, String> {
         let color_bmp = color_bmp.map_err(|e| format!("CreateDIBSection(needle) failed: {}", e))?;
 
         if !bits.is_null() {
-            let slice = std::slice::from_raw_parts_mut(bits as *mut u8, (SIZE * SIZE * 4) as usize);
+            let slice = std::slice::from_raw_parts_mut(bits as *mut u8, (size * size * 4) as usize);
             const SAMPLES: i32 = 4;
             const INV_TOTAL: f32 = 1.0 / (SAMPLES * SAMPLES) as f32;
 
-            for y in 0..SIZE {
-                for x in 0..SIZE {
+            for y in 0..size {
+                for x in 0..size {
                     let mut pr = 0.0_f32;
                     let mut pg = 0.0_f32;
                     let mut pb = 0.0_f32;
@@ -271,7 +511,7 @@ fn create_mini_needle_cursor() -> Result<HCURSOR, String> {
                         for sx in 0..SAMPLES {
                             let fx = x as f32 + (sx as f32 + 0.5) / SAMPLES as f32;
                             let fy = y as f32 + (sy as f32 + 0.5) / SAMPLES as f32;
-                            let (r, g, b, a) = sample_needle(fx, fy);
+                            let (r, g, b, a) = sample_variant(variant, fx, fy);
                             pr += r * a;
                             pg += g * a;
                             pb += b * a;
@@ -279,7 +519,7 @@ fn create_mini_needle_cursor() -> Result<HCURSOR, String> {
                         }
                     }
 
-                    let idx = ((y * SIZE + x) * 4) as usize;
+                    let idx = ((y * size + x) * 4) as usize;
                     slice[idx] = (pb * INV_TOTAL * 255.0).round().clamp(0.0, 255.0) as u8;
                     slice[idx + 1] = (pg * INV_TOTAL * 255.0).round().clamp(0.0, 255.0) as u8;
                     slice[idx + 2] = (pr * INV_TOTAL * 255.0).round().clamp(0.0, 255.0) as u8;
@@ -288,11 +528,11 @@ fn create_mini_needle_cursor() -> Result<HCURSOR, String> {
             }
         }
 
-        let mask_stride = ((SIZE + 31) / 32) * 4;
-        let mask_bits = vec![0u8; (mask_stride * SIZE) as usize];
+        let mask_stride = ((size + 31) / 32) * 4;
+        let mask_bits = vec![0u8; (mask_stride * size) as usize];
         let mask_bmp = CreateBitmap(
-            SIZE,
-            SIZE,
+            size,
+            size,
             1,
             1,
             Some(mask_bits.as_ptr() as *const c_void),
@@ -304,8 +544,8 @@ fn create_mini_needle_cursor() -> Result<HCURSOR, String> {
 
         let ii = ICONINFO {
             fIcon: BOOL(0), // FALSE => cursor
-            xHotspot: 1,
-            yHotspot: 1,
+            xHotspot: hx,
+            yHotspot: hy,
             hbmMask: mask_bmp,
             hbmColor: color_bmp,
         };
@@ -329,15 +569,15 @@ impl SystemCursorGuard {
         Self { active: false }
     }
 
-    /// Replaces all 16 standard Windows system cursor slots (`OCR_NORMAL`, `OCR_IBEAM`, `OCR_HAND`,
-    /// resize arrows, busy spinners, forbidden, help, etc.) with our crisp 18×18 mini bone-needle cursor.
+    /// Replaces all 16 standard Windows system cursor slots with their matching Silksong bone-needle
+    /// variants (normal needle, I-beam text needle, directional double-ended resize needles, link glow, etc.).
     pub fn enable_replace(&mut self) -> Result<(), String> {
         if self.active && CURSOR_REPLACED.load(Ordering::SeqCst) {
             return Ok(());
         }
         let mut replaced_any = false;
-        for &cursor_id in ALL_SYSTEM_CURSOR_IDS {
-            let needle = create_mini_needle_cursor()?;
+        for &(cursor_id, variant) in SYSTEM_CURSOR_SLOTS {
+            let needle = create_needle_cursor(variant)?;
             unsafe {
                 // SetSystemCursor takes ownership and destroys `needle` on success.
                 if let Err(e) = SetSystemCursor(needle, cursor_id) {
@@ -380,24 +620,40 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_create_mini_needle_cursor() {
-        let hcur = create_mini_needle_cursor().expect("create_mini_needle_cursor failed");
-        assert!(!hcur.is_invalid());
-        unsafe {
-            let _ = DestroyCursor(hcur);
+    fn test_create_all_needle_cursor_variants() {
+        let variants = [
+            NeedleVariant::Normal,
+            NeedleVariant::LinkHand,
+            NeedleVariant::TextEdit,
+            NeedleVariant::ResizeWE,
+            NeedleVariant::ResizeNS,
+            NeedleVariant::ResizeNWSE,
+            NeedleVariant::ResizeNESW,
+            NeedleVariant::MoveAll,
+            NeedleVariant::Crosshair,
+            NeedleVariant::Forbidden,
+            NeedleVariant::Busy,
+        ];
+        for v in variants {
+            let hcur = create_needle_cursor(v).expect("create_needle_cursor failed");
+            assert!(!hcur.is_invalid(), "invalid cursor handle for {:?}", v);
+            unsafe {
+                let _ = DestroyCursor(hcur);
+            }
         }
     }
 
     #[test]
     fn test_all_system_cursor_slots_covered() {
-        assert_eq!(ALL_SYSTEM_CURSOR_IDS.len(), 16);
-        assert!(ALL_SYSTEM_CURSOR_IDS.contains(&OCR_NORMAL));
-        assert!(ALL_SYSTEM_CURSOR_IDS.contains(&OCR_IBEAM));
-        assert!(ALL_SYSTEM_CURSOR_IDS.contains(&OCR_HAND));
-        assert!(ALL_SYSTEM_CURSOR_IDS.contains(&OCR_WAIT));
-        assert!(ALL_SYSTEM_CURSOR_IDS.contains(&OCR_APPSTARTING));
-        assert!(ALL_SYSTEM_CURSOR_IDS.contains(&OCR_SIZEWE));
-        assert!(ALL_SYSTEM_CURSOR_IDS.contains(&OCR_SIZENS));
-        assert!(ALL_SYSTEM_CURSOR_IDS.contains(&OCR_NO));
+        assert_eq!(SYSTEM_CURSOR_SLOTS.len(), 16);
+        assert!(SYSTEM_CURSOR_SLOTS.iter().any(|&(id, v)| id == OCR_NORMAL && v == NeedleVariant::Normal));
+        assert!(SYSTEM_CURSOR_SLOTS.iter().any(|&(id, v)| id == OCR_IBEAM && v == NeedleVariant::TextEdit));
+        assert!(SYSTEM_CURSOR_SLOTS.iter().any(|&(id, v)| id == OCR_HAND && v == NeedleVariant::LinkHand));
+        assert!(SYSTEM_CURSOR_SLOTS.iter().any(|&(id, v)| id == OCR_SIZEWE && v == NeedleVariant::ResizeWE));
+        assert!(SYSTEM_CURSOR_SLOTS.iter().any(|&(id, v)| id == OCR_SIZENS && v == NeedleVariant::ResizeNS));
+        assert!(SYSTEM_CURSOR_SLOTS.iter().any(|&(id, v)| id == OCR_SIZENWSE && v == NeedleVariant::ResizeNWSE));
+        assert!(SYSTEM_CURSOR_SLOTS.iter().any(|&(id, v)| id == OCR_SIZENESW && v == NeedleVariant::ResizeNESW));
+        assert!(SYSTEM_CURSOR_SLOTS.iter().any(|&(id, v)| id == OCR_SIZEALL && v == NeedleVariant::MoveAll));
+        assert!(SYSTEM_CURSOR_SLOTS.iter().any(|&(id, v)| id == OCR_NO && v == NeedleVariant::Forbidden));
     }
 }
