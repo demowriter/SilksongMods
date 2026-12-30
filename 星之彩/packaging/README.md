@@ -19,6 +19,10 @@ Use the Windows x64 Mono game with Direct3D 11 and BepInEx 5. This build targets
 - **Synergy** lets a familiar follow awakened forms, accelerate with a combo and cast its own Manifest and Judgment attacks. Counting familiar hits toward awakening is off by default. Finishers cannot generate more awakenings. Without a target, Judgment plays as a visual effect.
 - **Try on** previews 11 actions without sending game input or hitting enemies. Select **Phases** and **Pet** to watch the familiar in isolation. Slow down, change the background, hold to compare or save a transparent 1440 × 960 PNG to `BepInEx/config/StarColor/`. You can also try a profile before importing it.
 
+## Updating from 1.5.0
+
+Saved looks and familiar settings carry over. Save your current edits, then choose a full look in **Split/FX → Old Gods** to try the new colors. Custom attack colors still take priority. **Pets → Behavior → Reset page** sets the familiar to Roam with a radius of 4.6, a targeting range of 10.5 and a speed of 150%.
+
 ## Try a setup
 
 Open **F9 → Split/FX**. Choose a group of five looks, or scroll through all 15 under All. Try **R’lyeh** for green fins and tendrils, **The Key** for orbiting stars, **Masks** for a golden fan of blades, **Black Goat** for a branching crown, or **Nucleus** for a blazing core. Equip a full look to replace the split, attachments, phases and effects. Edits to the base color cards are preserved. **Outfit** changes the base shape while keeping your colors. **Hide** temporarily hides ornaments. **Reset FX** clears the outfit and split.
@@ -53,6 +57,8 @@ Hotkey settings live in `BepInEx/config/local.silksong.starcolor.cfg`. Palettes 
 ## 中文使用说明
 
 按 **F9 → 分块特效**，左侧按星渊、万象、旧神分为三组，每组五套，「全部」支持滚动。旧神组包含拉莱耶之梦、万门之钥、千面神使、森之黑山羊和盲目痴愚。选整套会更新分块、部件、觉醒和神迹，保留已编辑的基础色卡。在右侧「装扮」里可以只换基础形态。「临时隐藏」保留设置，「重置特效」清空分块和装扮。
+
+**从旧版升级**时，已存方案和使魔参数会保留。要试新版配色，先保存当前方案，再到「分块特效 → 旧神」重新选择整套。自定义的招式或单招颜色优先。要试新的使魔节奏，点「使魔 → 行为 → 复原本页」，活动半径为 4.6，索敌距离为 10.5，攻速为 150%。该操作也会把待机位置恢复为「自由」。
 
 - **使魔** 默认不召唤。可选择「跟随旧神」或指定潮瞳、星钥、无相、棘灵、噬星。仅想看外观时先选「仅展示」。自动战斗会伤害范围内可见的敌人，打开编辑器、临时隐藏或过图时暂停。启动时检测到启用的 SSMP 插件会限制为仅展示。
 - **外观、行为、联动** 分别调整使魔材质和颜色、活动范围和攻速、跟随觉醒与连击加速。距离单位为 0.1。显圣强化和神罚终结可独立开关。使魔命中默认不计入觉醒，神罚不会重复触发觉醒。没有可攻击目标时只保留演出。

@@ -15,6 +15,13 @@ static class PaletteTests
         var h=new LookHistory();h.Start(p);
         for(int i=0;i<15;i++){
             AstralPresets.Equip(p,(AstralForm)i);h.Record(p);
+            if(p.Fx.Form>=AstralForm.Rlyeh){
+                var layers=p.Fx.Paint;
+                Require(layers.Length==10 && layers.All(layer=>layer.Colors?.Length==4),"complete Old God finishes "+i);
+                Require(layers[FxConfig.WingRow-1].Colors[1]!=layers[FxConfig.StrikeRow-1].Colors[1],"distinct blade and wings "+i);
+                var phases=p.Fx.Design.V;
+                Require(phases[AstralDesign.Phase+36]==118 && phases[AstralDesign.Phase+56]==136,"peak particle limits "+i);
+            }
             int k=p.AddSlot(new Look(p.Current,p.Fx,"外观 "+i));
             Require(k==i && p.Slots[k].Effects.Form==(AstralForm)i,"dynamic look "+i);
             var code=Palette.ShareLook(p.Current,p.Fx);
@@ -41,7 +48,9 @@ static class PaletteTests
         Require(steps==24,"history bound");h.Record(p);Require(!h.CanRedo,"redo invalidation");
         var device=new Palette{Quality=4,Budget=44,Familiar=6};
         device.Pact.V[0]=PactOptions.Passive|PactOptions.Ascend;device.Pact.V[1]=130;
+        device.Pact.V[3]=32;device.Pact.V[4]=70;device.Pact.V[6]=100;
         AstralPresets.Equip(device,AstralForm.Rlyeh);
+        Require(device.Pact.V[3]==32 && device.Pact.V[4]==70 && device.Pact.V[6]==100,"equipping leaves custom pet behavior intact");
         var design=device.Fx.Design.V;
         design[AstralDesign.Phase+20]=15;
         string extended=Palette.ShareLook(device.Current,device.Fx);

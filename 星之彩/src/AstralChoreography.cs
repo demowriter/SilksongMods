@@ -60,19 +60,11 @@ namespace StarColor
         void Draw(AstralPose p,FxConfig fx,bool events){
             int m=fx.Design.V[132];Rear.Count=Front.Count=Visions.Count=0;
             Mechanism.Count=Dream.Count=Impacts.Count=0;
-            float a=fx.Design.V[133]*.01f,t=time,b=Battle,sign=p.Right?1:-1;
+            float a=fx.Design.V[133]*.01f*(1-.24f*Rest-.41f*Sleep),t=time,b=Battle,sign=p.Right?1:-1;
             int copies=budget<.4f?1:budget<.6f?2:budget<.9f?3:5;
-            if((m&1)!=0)for(int i=0;i<copies;i++){
-                float z=t*(1.33f+i*.071f)+i*2.52f,o=Clamp((S(z)+.3f)*2.4f);
-                float x=(i%2==0?1:-1)*(2.08f+.51f*C(z)),y=.35f+i*.6f+.21f*S(z),r=.43f+.055f*(i%3)+.07f*b;
-                if(o<=0)continue;
-                float aimX=p.Focus?Clamp((p.LookX-x)*.23f+.5f)*2-1:.77f*S(z*1.58f+i),aimY=p.Focus?Clamp((p.LookY-y)*.21f+.5f)*2-1:.45f*C(z);
-                Tile(Mechanism,4,3,x,y,r,0,a*o,.4f,.1f+.9f*o);
-                Tile(Mechanism,5,3,x+r*aimX*.36f,y+r*aimY*.19f,r*(.4f-.105f*Contract),.1f*z,a*o,1,o);
-            }
             if((m&2)!=0)for(int i=0;i<Min(copies,4);i++){
                 float z=t*(.79f+.083f*i)+i*1.73f,spin=i*1.94f+.23f*S(t*.43f);
-                float x=2.72f*C(z),y=.89f*S(z),c=C(spin),s=S(spin);
+                float x=(2.72f-1.77f*Rest)*C(z),y=(.89f-.56f*Rest)*S(z),c=C(spin),s=S(spin);
                 float px=x*c-y*s,py=.55f+.75f*(y*c+x*s),vx=-2.72f*S(z),vy=.89f*C(z);
                 float tangent=(float)Atan2(.75f*(vy*c+vx*s),vx*c-vy*s);
                 Tile(Mechanism,6,2,px-.51f*C(tangent),py-.51f*S(tangent),.92f,tangent,a*.73f,b);
@@ -80,13 +72,13 @@ namespace StarColor
             }
             if((m&4)!=0)for(int i=-copies/2;i<=copies/2;i++){
                 float angle=i*.6f+.28f*S(t*.8f), thrust=Clamp(strike*5-i*.062f);
-                float x=2.42f*S(angle),y=.25f+2.5f*C(angle);
+                float x=(2.42f-1.31f*Rest)*S(angle),y=.25f+(2.5f-1.27f*Rest)*C(angle);
                 Tile(Rear,2,1,x+(sign*(1.56f+.42f*(i+2))-x)*thrust,y+(.49f+i*.44f-y)*thrust,.93f,-angle*(1-thrust)-sign*1.57f*thrust,a,thrust);
             }
             if((m&16)!=0)for(int i=0;i<Min(copies,4);i++){
                 float side=i%2==0?1:-1,uncoil=Clamp(heavy*2.8f);
                 Tendril(Mechanism,8,side*.83f,-.42f,side*(.44f+.54f*(i/2)+.11f*S(t)+uncoil*.28f),
-                    2.24f+b*.46f+uncoil*1.04f,.84f+.2f*b,.53f-.33f*uncoil,t*2.83f+i*1.6f,b,a*.91f);
+                    2.24f+b*.46f+uncoil*1.04f-1.25f*Rest,.84f+.2f*b-.32f*Rest,.53f-.33f*uncoil,t*2.83f+i*1.6f,b,a*.91f);
             }
             if((m&32)!=0){
                 float v=t+.45f*Resonance;
@@ -222,9 +214,23 @@ namespace StarColor
             }
         }
         float heavyX,heavyY,killX,killY;
+        void Watch(AstralPose p,float open,float a){
+            float t=time,b=Battle,sight=OldGod?Clamp((open-.1f)*2.8f):1;
+            if(sight<.008f)return;
+            int copies=budget<.4f?1:budget<.6f?2:budget<.9f?3:5;
+            for(int i=0;i<copies;i++){
+                float z=t*(1.33f+i*.071f)+i*2.52f,o=Clamp((S(z)+.3f)*2.4f)*sight;
+                float x=(i%2==0?1:-1)*(2.08f+.51f*C(z)),y=.35f+i*.6f+.21f*S(z),r=.43f+.055f*(i%3)+.07f*b;
+                if(o<=0)continue;
+                float aimX=p.Focus?Clamp((p.LookX-x)*.23f+.5f)*2-1:.77f*S(z*1.58f+i),aimY=p.Focus?Clamp((p.LookY-y)*.21f+.5f)*2-1:.45f*C(z);
+                Tile(Mechanism,4,3,x,y,r,0,a*o,.4f,.1f+.9f*o);
+                Tile(Mechanism,5,3,x+r*aimX*.36f,y+r*aimY*.19f,r*(.4f-.105f*Contract),.1f*z,a*o,1,o);
+            }
+        }
         // Use the final skinned vertices, including the user's mixed shapes, offsets and spread.
         internal void Attach(AstralMotion motion,FxConfig fx,AstralPose p,float dt){
-            int m=fx.Design.V[132];float a=fx.Design.V[133]*.01f;
+            int m=fx.Design.V[132];float a=fx.Design.V[133]*.01f*(1-.62f*Sleep);
+            if((m&1)!=0)Watch(p,motion.Open,a);
             if((m&8)!=0){
                 featherClock-=dt;
                 if(featherClock<=0){
@@ -233,7 +239,7 @@ namespace StarColor
                     float x=right?1:-1,y=.69f;
                     if(motion.Wings.Count>0 && fx.Design.Visible(right?1:0))motion.WingPoint(right,j%3,.69f+.053f*(j%4),out x,out y);
                     falling[j]=new Feather{Live=true,X=p.X+x,Y=p.Y+y,Wind=.16f*p.Vx+(right?.34f:-.34f)};
-                    featherClock=.33f/Max(.34f,budget);
+                    featherClock=(.33f+.73f*Sleep)/Max(.34f,budget);
                 }
                 for(int j=0;j<falling.Length;j++){
                     ref var q=ref falling[j];if(!q.Live)continue;

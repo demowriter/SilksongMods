@@ -100,16 +100,32 @@ float4 border(Varying v,float2 p,float t,float style) {
     float a=src.a*v.data.a*smoothstep(.21,.34,edge)*(mode==1.?(.73+.27*sin(2.1*t)) : 1.);
     return float4((lerp(ink,src.rgb,.1)+.62*v.light.a*ember*v.light.rgb)*a,a*.72);
 }
+// Echoes use life as a fade timer. Ornaments use the same material slot for
+// the original treatment (0), foreground (.25) and rear highlight compression (1).
+float4 finish(float4 color){
+    if(life>.5){
+        float peak=max(color.r,max(color.g,color.b));
+        float shoulder=max(0.,peak-.64*color.a);
+        color.rgb*=1.-.92*shoulder/max(.0001,peak+.32*color.a);
+    }
+    return color;
+}
 float4 psMain(Varying v) : SV_Target {
-    // Coverage is premultiplied exactly once in every material branch.
     if(passRole!=9. && passRole!=6. && passRole!=16.){
         float visibility=1.;
         [unroll] for(int i=0;i<5;i++){
             float4 zone=v.zones[i];
             if(zone.w==0.)continue;
-            float2 delta=abs(v.localXY-(zone.xy*16.-8.))-zone.zw*5.;
+            float2 offset=abs(v.localXY-(zone.xy*16.-8.));
+            float2 delta=offset-zone.zw*5.;
             float edge=smoothstep(-.12,.46,max(delta.x,delta.y));
-            visibility=min(visibility,lerp(i==0?.35:.11,1.,edge));
+            float floorAlpha=i==0?.35:.11;
+            if(i==0 && life>0.){
+                float2 q=offset/(zone.zw*5.+float2(.18,.14));
+                edge=smoothstep(.32,1.85,dot(q,q));
+                floorAlpha=life>.5?.065:.21;
+            }
+            visibility=min(visibility,lerp(floorAlpha,1.,edge));
         }
         v.data.a*=visibility;
     }
@@ -194,7 +210,7 @@ float4 psMain(Varying v) : SV_Target {
         tint=lerp(tint,v.glint.rgb,smoothstep(.81,1.,n));
         float3 light=lerp(tint,src.rgb,.16)*(1.+v.light.a*(.17+.27*pulse+.54*stars.b));
         float cover=mask*src.a*v.data.a;
-        return float4(light*cover,cover*(fire?.38:.71));
+        return finish(float4(light*cover,cover*(fire?.38:.71)));
     }
     if(role==4.) {
         float2 edge=abs(frac(p*2.)-.5);
@@ -202,7 +218,7 @@ float4 psMain(Varying v) : SV_Target {
         float3 tint=lerp(v.light.rgb,v.glint.rgb,smoothstep(.61,.98,src.g));
         bool crystal=p.x>.5 && p.y>.5;
         float3 luminous=lerp(src.rgb,tint,own?1.:.69)*src.b*(1.+v.light.a*(.36+.31*pulse));
-        return float4(cover*luminous,cover*(crystal?.78:.17));
+        return finish(float4(cover*luminous,cover*(crystal?.78:.17)));
     }
     float value=dot(src.rgb,float3(.26,.48,.26));
     float peak=max(src.b,max(src.r,src.g));
@@ -249,6 +265,6 @@ float4 psMain(Varying v) : SV_Target {
     color+=lerp(v.light.rgb,v.glint.rgb,shimmer)*shimmer*(.36+.54*energy)*shine;
     color+=v.glint.rgb*(dust*veil+.3*smoothstep(.8,1.,n))*glow;
     float alpha=saturate(coverage*v.data.a);
-    return float4(color*alpha,alpha);
+    return finish(float4(color*alpha,alpha));
 }
 #endif

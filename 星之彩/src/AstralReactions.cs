@@ -85,7 +85,11 @@ namespace StarColor
             bool contact=fx.Design.Has(2) && p.Contact && p.Preview==0;
             if ((mask & FxConfig.AuraStrike)!=0 && density>.02f){
                 if(contact)Emit(p,fx,true,fast,0,0,density*fx.Design.Gain(9)*(p.Kill?1.6f:1.14f),true);
-                else if(strike)Emit(p,fx,true,fast,0,0,density*fx.Design.Gain(9)*(fx.Design.Has(2)?.36f:1));
+                else if(strike){
+                    // Keep the first swipe visible while the idle particle budget is still recovering.
+                    float amount=fx.Form>=AstralForm.Rlyeh?Max(.46f,density*.58f):density*(fx.Design.Has(2)?.36f:1);
+                    Emit(p,fx,true,fast,0,0,amount*fx.Design.Gain(9));
+                }
             }
             if (density>.02f && (mask & FxConfig.AuraSteps)!=0 && p.Preview==0 && (fast || !p.Air) && Abs(dx)>.0001f) {
                 float distance=(float)Sqrt(dx*dx+dy*dy);
@@ -120,7 +124,7 @@ namespace StarColor
             rush=Max(0,Min(1,rush+dt*(fast?10:-4.6f)));
             // One composited layer. Never stack fullscreen passes for concurrent events.
             int mode=fx.IdleScreen;
-            float amp=mode==0?0:.38f;
+            float amp=mode==0?0:.38f*(1-.56f*(aura?.Sleep??0));
             if (rush>0 && fx.FastScreen!=0) { mode=fx.FastScreen;amp=.86f*rush; }
             if (slash>0 && fx.StrikeScreen!=0) { mode=fx.StrikeScreen;amp=slash; }
             if (hit>0 && fx.HurtScreen!=0) { mode=fx.HurtScreen;amp=hit; }

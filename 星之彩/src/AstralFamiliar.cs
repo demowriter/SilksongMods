@@ -7,6 +7,8 @@ namespace StarColor
     // never drive enemy HP on a network client. Shared boss hurtboxes count once.
     internal sealed class AstralFamiliar
     {
+        // One local player. Keep only timing and the held edge across visual resets and re-equips.
+        static readonly FamiliarFlight.JudgementClock liveClock=new FamiliarFlight.JudgementClock();
         internal readonly FamiliarFlight Flight=new FamiliarFlight();
         readonly Collider2D[] bodies=new Collider2D[32];
         readonly HealthManager[] struck=new HealthManager[32];
@@ -15,7 +17,7 @@ namespace StarColor
         HealthManager target;
         float scan;
         Camera camera;
-        float Range=7.5f;
+        float Range;
         internal void Clear(){
             locked=null;target=null;camera=null;scan=0;Flight.Reset();
             System.Array.Clear(bodies,0,bodies.Length);System.Array.Clear(struck,0,struck.Length);
@@ -90,9 +92,10 @@ namespace StarColor
             for(int i=0;i<unique;i++)struck[i]=null;
         }
         // Stay on the hero's side of terrain. Slide along a clear axis before collapsing to the tether.
-        Vector2 Constrain(Vector2 home,Vector2 wanted){
+        Vector2 Constrain(Vector2 home,Vector2 wanted,float leash){
             if(Visible(home,wanted))return wanted;
-            Vector2 up=new Vector2(home.x,wanted.y);
+            // Prefer overhead clearance to the hero's chest in a narrow passage.
+            Vector2 up=new Vector2(home.x,home.y+System.Math.Min(2.85f,leash)-.15f);
             if(Visible(home,up))return up;
             Vector2 across=new Vector2(wanted.x,home.y);
             return Visible(home,across)?across:home;
@@ -103,10 +106,12 @@ namespace StarColor
             if(kind==0)return;
             var pact=fx.Pact;
             Range=pact.Search;
-            Flight.Set(pact,divine?.State??-1,divine?.Resonance??0);
+            Flight.Set(pact,divine?.State??-1,divine?.Resonance??0,divine?.Sleep??0);
             if(p.Rehearsal){
-                Flight.Advance(kind,p,dt,true,p.X+2.32f,p.Y+.26f);
-                Flight.Target(p);return;
+                bool spar=p.Danger || (divine?.Rest??0)<.1f;
+                Flight.Advance(kind,p,dt,spar,p.X+2.32f,p.Y+.26f);
+                if(spar)Flight.Target(p);
+                return;
             }
             var gm=GameManager.UnsafeInstance;
             bool battle=!pact.Has(PactOptions.Passive) && fx.Preview==0 && !Plugin.BlockCompanion && dt>0 && Application.isFocused && gm &&
@@ -117,9 +122,9 @@ namespace StarColor
                 locked=null;target=null;scan=0;
                 if(Flight.Casting)Flight.Cancel();
                 Flight.Suppress();
-                Flight.Advance(kind,p,dt,false,0,0);
+                Flight.Advance(kind,p,dt,false,0,0,fx.Preview==0?liveClock:null,Time.time);
                 if(dt>0 && Application.isFocused && gm && !gm.isPaused){
-                    var idle=Constrain(home,new Vector2(Flight.X,Flight.Y));
+                    var idle=Constrain(home,new Vector2(Flight.X,Flight.Y),pact.Leash);
                     Flight.MoveTo(idle.x,idle.y);
                 }
                 return;
@@ -134,8 +139,8 @@ namespace StarColor
             }
             bool aim=locked && locked.enabled && target && Live(Owner(target));
             Vector2 point=aim?locked.ClosestPoint(home):home;
-            int hit=Flight.Advance(kind,p,dt,aim,point.x,point.y);
-            var clear=Constrain(home,new Vector2(Flight.X,Flight.Y));
+            int hit=Flight.Advance(kind,p,dt,aim,point.x,point.y,liveClock,Time.time);
+            var clear=Constrain(home,new Vector2(Flight.X,Flight.Y),pact.Leash);
             Flight.MoveTo(clear.x,clear.y);
             if(hit>0 && aim)Apply(source,home,hit);
         }

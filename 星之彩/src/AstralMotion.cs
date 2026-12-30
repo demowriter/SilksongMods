@@ -130,7 +130,8 @@ namespace StarColor
             var design=fx.Design;
             form=Divine.Form;
             bool linked = fx.AuraActionBoost || preview!=0;
-            bool full = linked && pose.Full, critical = linked && pose.Critical;
+            bool resting = Divine.OldGod && Divine.State==0;
+            bool full = linked && pose.Full && !resting, critical = linked && pose.Critical && !resting;
             bool dash = linked && pose.Dash;
             if(design.Has(2) && (pose.Contact || pose.Parry || pose.Evade))burst=pose.Kill || pose.Parry || pose.Evade?1:.75f;
             if (!linked) burst = 0;
@@ -164,7 +165,9 @@ namespace StarColor
                 (pose.Charged ? .92f : Min(.72f,Max(0,chargeTime-.08f)*1.95f)) :
                 linked && pose.Cast ? .8f : 0;
             if(Divine.Eye>=0 && release<=.22f && !charging)eye=Divine.Eye;
-            float eyeRate=Divine.State<0?21:3000f/design.V[135+Divine.State*10+8];
+            bool glance=resting && linked && preview==0 && !charging && release<=0;
+            if(glance)eye=Max(eye,pose.Cast?.8f:pose.Strike || pose.Custom?.62f:dash?.47f:0);
+            float eyeRate=Divine.State<0 || glance && eye>Open?21:3000f/design.V[135+Divine.State*10+8];
             Open = Ease(Open,eye,release>0?75:Divine.State>=0?eyeRate:eye>Open?21:13,dt);
             if (height == 0) height = pose.Top;
             height = Ease(height, pose.Top, 10, dt);
@@ -187,7 +190,7 @@ namespace StarColor
             }
             start=Sparks.Count;
             if ((fx.AuraMask & FxConfig.AuraEye)!=0 && design.Visible(3)) {
-                Sparks.Row=FxConfig.EyeRow;Oracle();
+                Sparks.Row=FxConfig.EyeRow;Oracle(resting && pose.Full);
                 Pulse(Eye,design.Gain(3));
                 float cy=height+.48f*scale;
                 Divine.Adjust(Eye,0,Eye.Count,3,fx,0,cy);Divine.Adjust(Seal,0,Seal.Count,3,fx,0,cy);
@@ -203,7 +206,10 @@ namespace StarColor
             }
             else Wake.Clear();
             bool protect=design.Has(8);
-            float fade=Divine.Weight;
+            // The large overlapping layers yield to the weapon and to the silhouette during a reveal.
+            bool myth=fx.Form>=AstralForm.Rlyeh;
+            float reveal=myth && (Divine.State==3 || Divine.State==5)?1:0;
+            float fade=Divine.Weight*(1-.18f*reveal);
             Divine.Dim(Wings,fade,protect);Divine.Dim(OtherWing,fade,protect);
             Divine.Dim(Sparks,fade,protect);Divine.Dim(Crown,fade*(design.Has(32)?1-.34f*Impact:1),protect);
             Divine.Dim(Sigil,fade,protect);Divine.Dim(Orbits,fade,protect);
@@ -211,7 +217,8 @@ namespace StarColor
             Divine.Dim(Divine.Mechanism,fade,protect);Divine.Dim(Divine.Dream,fade,protect);
             Divine.Dim(Divine.Impacts,fade,protect);
             Divine.Dim(Divine.Visions,fade,protect);Divine.Dim(Reactions.Veil,fade*Divine.Safety,false);
-            Divine.Dim(Reactions.Spray,fade*Divine.Safety,protect);Divine.Dim(Wake.Strip,fade,protect);
+            Divine.Dim(Reactions.Spray,fade*Divine.Safety,protect,myth?design.V[AstralDesign.Ceiling]*.0085f:0);
+            Divine.Dim(Wake.Strip,fade,protect);
             Divine.Dim(Eye,fade,false);Divine.Dim(Seal,fade,false);
         }
 
@@ -239,6 +246,34 @@ namespace StarColor
         static readonly float[] RowTop = { 0, 446, 894 };
         static readonly float[] RowBottom = { 442, 889, 1254 };
         static readonly float[] Root = { 272, 638, 1061 };
+        // Repose curves use the same three painted feathers and pivot as the attack pose.
+        // Blend their roots, tip angles and reach separately so they nest instead of shrinking flat.
+        void Stow(int blade,float open,ref float span,ref float fan,ref float bow,ref float breadth,ref float flutter){
+            float rest=Divine.Rest*Min(1,Max(0,(1.1f-open)/.44f));
+            float tuck=Max(1-open/.66f,Max(rest,.74f*focus))*(1-Impact);
+            if(tuck<=0)return;
+            float delay=(blade-1)*.31f;
+            tuck+=delay*tuck*(1-tuck);
+            float breath=(float)Sin(time*1.47f-.43f*blade);
+            float length,angle,curve;
+            switch(form){
+                case AstralForm.Rlyeh: // Fins coil back up toward the crown.
+                    length=1.78f-.35f*blade;angle=.39f-.32f*blade;curve=1.05f-.14f*blade+.12f*breath;break;
+                case AstralForm.Gate: // A tight constellation of three separate orbits.
+                    length=1.24f-.13f*blade+.08f*breath;angle=1.35f-.72f*blade+.12f*breath;curve=-.16f;break;
+                case AstralForm.Chaos: // Stack the rigid blades in a narrow upright guard.
+                    length=1.84f-.34f*blade;angle=1.43f-.24f*blade;curve=-.12f+.026f*breath;break;
+                case AstralForm.Forest: // Upper boughs embrace the crown, lower twigs hang down.
+                    length=1.93f-.46f*blade;angle=.65f-.50f*blade;curve=.71f-.39f*blade+.07f*breath;break;
+                case AstralForm.Nucleus: // Three rotating arms draw inward to the core.
+                    length=1.03f-.13f*blade+.12f*breath;angle=.71f-.51f*blade+.19f*breath;curve=.66f+.17f*breath;break;
+                default:return;
+            }
+            float size=Min(1,.77f+.35f*open);
+            span+=(length*size*scale-span)*tuck;
+            fan+=(angle-fan)*tuck;bow+=(curve-bow)*tuck;
+            breadth*=1+.22f*tuck;flutter*=1-.66f*tuck;
+        }
         void FeatherFan(FxConfig fx)
         {
             Wings.Count = 0;
@@ -335,11 +370,14 @@ namespace StarColor
                 span*=Min(1.34f,.6f+.4f*open)*(1-.34f*Divine.Bind);
                 fan=fan*Min(1.45f,open)*(1-Divine.Bind)+Divine.Bind*(1.21f-.31f*blade);
                 bow-=Divine.Bind*2.44f;
+                if(Divine.OldGod && form>=AstralForm.Rlyeh)
+                    Stow(blade,open,ref span,ref fan,ref bow,ref breadth,ref flutter);
                 float forward = Max(0, wind);
                 float width = span * (1 - fold * (.25f + .5f * forward));
                 float thick = span * breadth * (1 - .51f * fold);
                 float alpha = (.68f + .09f * (2 - blade) + .14f * Energy) *
                     (1 - .69f * fold * forward) * (.57f + .43f * strength);
+                alpha*=1-.21f*Divine.Sleep;
                 float dy = ((RowBottom[blade] - RowTop[blade]) * .5f) / 1120f * thick;
                 float pivot = (Root[blade] - (RowBottom[blade] + RowTop[blade]) * .5f) / 1120f * thick;
                 bool modern = form >= AstralForm.Luna;
@@ -427,7 +465,8 @@ namespace StarColor
             float bob = .055f * (float)Sin(time * 2.15f);
             float eyeY = height + (.48f + .16f * Energy) * scale + bob;
             float cy = eyeY - r * .72f;
-            float halo = (.63f + .37f * strength) * (1 - .34f * fold);
+            float halo = (.63f + .37f * strength) * (1 - .34f * fold) * (1-.32f*Divine.Sleep);
+            if(Divine.OldGod && form>=AstralForm.Rlyeh)r*=1-.23f*Divine.Rest;
             float split = (left + right) * .5f;
             float tilt = 0, squash = 1;
             switch (form) {
@@ -515,6 +554,7 @@ namespace StarColor
             float angle = pattern==1 ? orbit : pattern==2 ? .11f*(float)Sin(orbit*1.41f) : -orbit;
             float a = (.69f+(.26f*focus+.56f*Impact+.28f*Divine.Resonance)*fx.Design.Gain(5)) * (1-.43f*fold);
             if (form != AstralForm.Astral) a *= 1 - .19f*focus - .27f*Impact;
+            a*=1-.18f*Divine.Rest-.54f*Divine.Sleep;
             float r = size*(2.97f + .08f*(float)Sin(time*1.82f) - .41f*focus + .62f*Impact);
             if ((fx.AuraMask & FxConfig.AuraSigil)!=0) {
                 float outer = fx.SigilOpacity*.01f*a;
@@ -547,7 +587,7 @@ namespace StarColor
                 v.Energy=(byte)Min(255,v.Energy*response);
             }
         }
-        void Oracle()
+        void Oracle(bool storedSilk)
         {
             float split = (left+right)*.5f;
             float alpha = Min(1,.56f+.44f*strength);
@@ -557,7 +597,11 @@ namespace StarColor
                 float w = scale*(.94f+.04f*(float)Sin(time*1.85f)+.21f*focus);
                 Seal.Pair(-w,y,0,.39f*w,0,0,1,split,focus,0,(1-reveal)*alpha);
                 Seal.Pair(w,y,0,.39f*w,1,0,1,split,focus,1,(1-reveal)*alpha);
-                Sparks.Quad(0,y,scale*(.22f+.12f*focus),0,split,focus,(1-reveal)*.86f,.25f,.75f,.243f);
+                float pulse=storedSilk?.5f+.5f*(float)Sin(time*2.2f):0;
+                float glint=storedSilk?.32f*w*(float)Sin(time*1.51f):0;
+                float size=storedSilk?.14f+.11f*pulse:Divine.OldGod?.11f:.22f;
+                Sparks.Quad(glint,y,scale*(size+.12f*focus),0,split,Max(focus,pulse),
+                            (1-reveal)*(Divine.OldGod?.39f+.56f*pulse:.86f),.25f,.75f,.243f);
             }
             if (reveal > 0) {
                 float wide = (1.05f + .32f*Open + .51f*Impact)*scale;

@@ -21,6 +21,57 @@ static class AstralTests
         for(int i=0;i<n;i++) Check(layer.Indices[i]>=0 && layer.Indices[i]<layer.Count, "index");
     }
 
+    static void Repose(){
+        static float Extent(AstralMotion motion){
+            float limit=0;
+            for(int j=0;j<motion.Wings.Count;j++)limit=Math.Max(limit,Math.Abs(motion.Wings.Vertices[j].X));
+            return limit;
+        }
+        foreach(int hz in new[]{15,30,60,120,240})for(int kind=1;kind<=5;kind++){
+            float dt=1f/hz;
+            var fx=new FxConfig{AuraMask=FxConfig.AuraWings|FxConfig.AuraEye|FxConfig.AuraHalo,
+                AuraActionBoost=true,Form=(AstralForm)(9+kind)};
+            var v=fx.Design.V;v[AstralDesign.Flags]=63;v[AstralDesign.Signs]=1;
+            var m=new AstralMotion();var d=m.Divine;var pet=new FamiliarFlight();
+            var p=new AstralPose{Top=1.42f,Foot=-.78f,Full=true,Vy=-1,Right=true};
+            void Advance(int frames){
+                for(int i=0;i<frames;i++){
+                    m.Step(p,fx,dt);pet.Set(fx.Pact,d.State,d.Resonance,d.Sleep);
+                    pet.Advance(kind,p,dt,false,0,0);
+                }
+            }
+            Advance(4*hz);float closed=Extent(m);
+            Check(d.State==0 && m.Eye.Count==0 && m.Seal.Count==4 && d.Mechanism.Count==0,"full silk at rest seals all eyes");
+            Check(d.Rest>.98f && d.Sleep>.98f && closed<1.7f && d.Density<.21f,"wings and particles settle on the ground");
+            Check(pet.Nap>.98f && pet.Body.Count==4 && pet.Ascension.Count==0,"companion settles");
+            Check(Math.Abs(pet.X-p.X)>3.35f,"sleep outside the mantle");
+            pet.Advance(kind,p,dt,true,2,0);Check(pet.Nap==0 && pet.Casting,"target wakes resting familiar");
+            p.Critical=true;Advance(hz);Check(d.State==0 && m.Open<.01f,"low health does not pin wrath");
+            p.Critical=false;p.Vx=6;Advance(hz);Check(d.Sleep<.01f && d.Rest>.48f && m.Open<.01f,"walking carries closed wings");
+            p.Dash=true;Advance(hz/4);Check(m.Open>.3f,"brief dash glance");p.Dash=false;p.Vx=0;
+            p.Focus=true;p.LookX=7;Advance(hz);Check(d.State==0,"distant gaze stays at rest");
+            p.LookX=3;Advance(hz);Check(d.State==1 && m.Open>.6f && d.Mechanism.Count>0,"nearby threat opens satellites");
+            float alert=Extent(m);Check(alert>closed*1.32f,"alert visibly unfolds the wings");
+            p.Charged=true;Advance(hz);float drawn=Extent(m);
+            Check(drawn<alert && m.Open>.89f,"charge coils feathers around the iris");
+            p.Charged=false;p.Heavy=p.Contact=true;Advance(1);p.Heavy=p.Contact=false;Advance(hz/7);
+            Check(d.State==3 && m.Open>.98f && Extent(m)>drawn*1.6f,"full silk heavy attack blooms");
+            p.Critical=true;Advance(1);Check(d.State==4,"combat wrath remains available");
+            p.Focus=false;Advance(8*hz);
+            Check(d.State==0 && d.Sleep>.98f && m.Open<.01f && Extent(m)<1.7f && d.Mechanism.Count==0,"return after combat with critical and full silk");
+            p.Critical=false;v[165]=12;Advance(hz);Check(d.State==3 && m.Open>.99f,"explicit full silk trigger stays literal");
+            v[165]=3;p.Preview=3;Advance(hz);Check(d.State==0 && d.Rest>.95f && m.Open<.01f,"idle preview");
+            p.Preview=6;Advance(hz);Check(d.State==3 && d.Rest<.01f && m.Open>.98f,"forced stage preview");
+            p.Preview=0;v[138]=0;Advance(4*hz);Check(Extent(m)<1.6f,"zero spread folds instead of leaving a horizontal bar");
+            v[138]=120;Advance(2*hz);Check(Extent(m)>closed*1.5f,"custom idle spread is respected");
+            v[138]=66;m.ResetAction();Check(d.Sleep==0 && d.Rest==0 && !d.OldGod,"transition has no stale sleep");
+            Advance(hz);long initial=GC.GetAllocatedBytesForCurrentThread();Advance(hz*3);
+            Check(GC.GetAllocatedBytesForCurrentThread()==initial,"old god and sleeping companion steady-state allocations");
+            fx.Form=AstralForm.Luna;Advance(hz);Check(d.State==3 && d.Sleep==0 && d.Rest==0,"other sets keep full silk behavior");
+        }
+        Console.WriteLine("PASS 5 Old Gods at 15-240 Hz: fold, gaze, charge, release, disengage, nap, explicit overrides, previews, no hot-loop allocation");
+    }
+
     static void Myths(){
         var fx=new FxConfig{AuraMask=65535,Form=AstralForm.Gate};
         fx.Design.V[131]=63;fx.Design.V[132]=1023;fx.Design.V[101]=10;fx.Design.V[108]=4;
@@ -61,6 +112,7 @@ static class AstralTests
 
     public static void Run()
     {
+        Repose();
         Myths();
         Check(Marshal.SizeOf<AstralVertex>()==24 && Marshal.OffsetOf<AstralVertex>("U").ToInt32()==16, "D3D11 stream");
         var fx=FxConfig.Parse("#FX:5,264,0,26,45,0,0,3,2,88,105,100,1");

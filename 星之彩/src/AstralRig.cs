@@ -132,7 +132,7 @@ namespace StarColor
             internal readonly Mesh mesh;
             internal readonly Material paint;
             internal readonly AstralStrip strip;
-            int indices;
+            int indices,renderQueue=3000;
             Texture palette;
             internal Layer(Transform parent, string name, float depth, AstralStrip geometry,
                            Shader shader, int pass, Texture page, Texture flow)
@@ -162,9 +162,10 @@ namespace StarColor
                 paint.SetTexture("_MainTex",page);
                 paint.SetFloat("_ShineStrength",pass);
             }
-            internal void Upload(Texture ramp, int layer, int sort, int order)
+            internal void Upload(Texture ramp, int layer, int sort, int order, int queue=3000)
             {
                 if (strip.Count == 0) { view.enabled = false; return; }
+                if (queue != renderQueue) paint.renderQueue=renderQueue=queue;
                 if (palette != ramp) {
                     palette = ramp;
                     paint.SetTexture("_ShineTimelineTex", ramp);
@@ -262,9 +263,13 @@ namespace StarColor
             // Changing a colour, angle or preset rebinds existing meshes. No new draw objects per edit.
             void Set(ref Layer target, string label, float depth, AstralStrip strip, int pass, Texture page)
             {
-                if (!page) { target?.Dispose(); target=null; }
-                else if (target==null) target=new Layer(root,label,depth,strip,shader,pass,page,flow);
+                if (!page) { target?.Dispose(); target=null; return; }
+                if (target==null) target=new Layer(root,label,depth,strip,shader,pass,page,flow);
                 else target.Bind(pass,page);
+                // Echoes use this material field for lifetime on a separate material. On an ornament
+                // it requests highlight compression only for the overlapping back layers of an Old God.
+                bool back=depth>0 && pass!=12 && pass!=18;
+                target.paint.SetFloat("_AmbientLerp",outfit<AstralForm.Rlyeh?0:back?1:.25f);
             }
             bool Has(int bits) => (next & bits)!=0;
             int Shift(int part)=>d.Shape(part,outfit)>=AstralForm.Luna?10:0;
@@ -337,7 +342,9 @@ namespace StarColor
             Vector2 speed = rb ? rb.linearVelocity : Vector2.zero;
             bool mirrored = actor.lossyScale.x < 0;
             // The world path must not flip with the player when turning.
-            root.localScale = new Vector3(mirrored ? -1 : 1, 1, 1);
+            // Some rooms place opaque scenery only a few thousandths behind the hero. Keep the
+            // relative depth of the painted planes inside that gap, without disabling terrain depth.
+            root.localScale = new Vector3(mirrored ? -1 : 1, 1, .015f);
             root.rotation = Quaternion.identity;
             var page = filter ? filter.sharedMesh : null;
             bool danger=Sense(pos,fx);
@@ -396,25 +403,30 @@ namespace StarColor
             spell?.Upload(ramp,layer,sort,order);
             rite?.Upload(ramp,layer,sort,order+1);
             wake?.Upload(ramp, layer, sort, order);
-            int Order(int i)=>order+(fx.Design.Has(16) && motion.Divine.Safety<.91f?-1:fx.Design.Part(i,5));
-            reflectedLeft?.Upload(ramp,layer,sort,order-1);
-            reflectedRight?.Upload(ramp,layer,sort,order-1);
-            ring?.Upload(ramp,layer,sort,Order(2));
-            otherWing?.Upload(ramp,layer,sort,Order(1));
-            mechanism?.Upload(ramp,layer,sort,order-1);
-            dream?.Upload(ramp,layer,sort,order-1);
-            impacts?.Upload(ramp,layer,sort,order);
-            rear?.Upload(ramp,layer,sort,order-1);
+            // Match the actor's transparent queue. Never push default wings down an entire sorting
+            // order during combat: their local Z already places them behind the hero.
+            var actorPaint=body?body.sharedMaterial:null;
+            int queue=actorPaint?actorPaint.renderQueue:3000;
+            if(queue<=2500 || queue>3500)queue=3000;
+            int Order(int i)=>order+(fx.Design.Has(16) && motion.Divine.Safety<.91f?Math.Min(0,fx.Design.Part(i,5)):fx.Design.Part(i,5));
+            reflectedLeft?.Upload(ramp,layer,sort,order,queue);
+            reflectedRight?.Upload(ramp,layer,sort,order,queue);
+            ring?.Upload(ramp,layer,sort,Order(2),queue);
+            otherWing?.Upload(ramp,layer,sort,Order(1),queue);
+            mechanism?.Upload(ramp,layer,sort,order,queue);
+            dream?.Upload(ramp,layer,sort,order,queue);
+            impacts?.Upload(ramp,layer,sort,order,queue);
+            rear?.Upload(ramp,layer,sort,order,queue);
             front?.Upload(ramp,layer,sort,danger?order-1:order+1);
-            visions?.Upload(ramp,layer,sort,order-1);
-            sigil?.Upload(ramp, layer, sort, order);
-            orbits?.Upload(ramp,layer,sort,order);
+            visions?.Upload(ramp,layer,sort,order,queue);
+            sigil?.Upload(ramp, layer, sort, order,queue);
+            orbits?.Upload(ramp,layer,sort,order,queue);
             spray?.Upload(ramp,layer,sort,order+1);
             screen?.Upload(ramp,layer,sort,32000);
-            seal?.Upload(ramp,layer,sort,Order(3));
-            wings?.Upload(ramp,layer,sort,Order(0));
-            eye?.Upload(ramp,layer,sort,Order(3));
-            sparks?.Upload(ramp, layer, sort, order);
+            seal?.Upload(ramp,layer,sort,Order(3),queue);
+            wings?.Upload(ramp,layer,sort,Order(0),queue);
+            eye?.Upload(ramp,layer,sort,Order(3),queue);
+            sparks?.Upload(ramp, layer, sort, order,queue);
             motes?.Upload(ramp, layer, sort, order);
             if(showing)studio.Render(this,body,page,animator,pose);
         }

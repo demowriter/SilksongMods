@@ -77,13 +77,17 @@ namespace StarColor
         internal AstralForm Form;
         internal float Spread=1, Eye=-1, Spin=1, Density=1, Bind, Battle, Gaze, Weight=1, Safety=1;
         internal bool Combat,Reflect;
+        internal bool OldGod;
+        internal float Rest, Sleep;
+        float still,attention;
         float life, chain, wrath, doom, riposte, avoided, slain, heavy, blast, jump, land, dash, strike, tx, ty, tearX, tearY, time, budget=1;
         float lag, lagY, pursuit, pursuitY;
         int hits;
         bool wasDash,wasJump,wasAir,wasStrike;
         internal void Reset(){
             life=chain=wrath=doom=riposte=avoided=slain=heavy=blast=jump=land=dash=strike=Bind=Battle=Gaze=lag=lagY=pursuit=pursuitY=0;
-            hits=0;wasDash=wasJump=wasAir=wasStrike=Combat=false;
+            hits=0;wasDash=wasJump=wasAir=wasStrike=Combat=OldGod=false;
+            still=attention=Rest=Sleep=0;
             State=Hue=Ring=Screen=-1;Spread=Spin=Density=Weight=Safety=budget=1;Eye=-1;
             Rear.Count=Front.Count=Visions.Count=0;ResetPlay();
         }
@@ -94,10 +98,11 @@ namespace StarColor
         bool Condition(int n,AstralPose p){
             switch(n){
                 case 0:return true;
-                case 1:return life>0;
+                case 1:return life>0 || attention>0;
                 case 2:return chain>0 && hits>=3;
-                case 3:return p.Full || riposte>0;
-                case 4:return p.Critical || wrath>0;
+                // The combined preset reacts to silk in combat. A manually bound Full (12) stays literal.
+                case 3:return riposte>0 || p.Full && (!OldGod || life>0);
+                case 4:return wrath>0 || p.Critical && (!OldGod || life>0);
                 case 5:return doom>0;
                 case 6:return p.Charged;
                 case 7:return riposte>0;
@@ -112,12 +117,31 @@ namespace StarColor
                 default:return false;
             }
         }
+        // Rest folds the individual feathers. Sleep is the slower settling of the whole ornament.
+        void Settle(AstralPose p,bool resting,float dt){
+            if(!OldGod){still=Rest=Sleep=0;return;}
+            bool forced=p.Preview==3;
+            bool quiet=forced || resting && !p.Charge && !p.Charged && !p.Binding && !p.Cast &&
+                !p.Strike && !p.Custom && !p.Skill && strike<=0 && heavy<=0 && !p.Dash;
+            // Grounded bodies may retain a downward velocity on slopes.
+            bool stopped=quiet && (forced || !p.Air && !p.Sprint && Abs(p.Vx)<.18f);
+            still=stopped?Min(3,still+dt):0;
+            float depth=forced || stopped && p.Rehearsal?1:Clamp((still-1.1f)/1.35f);
+            Sleep=Ease(Sleep,depth*depth*(3-2*depth),stopped?5:14,dt);
+            float target=!quiet?0:stopped?.69f+.31f*Sleep:p.Air?.16f:.55f;
+            if(resting && (p.Charge || p.Charged) && heavy<=0)target=.74f;
+            Rest=Ease(Rest,target,target<Rest?19:forced?12:5,dt);
+        }
         internal void Step(AstralPose p,FxConfig fx,float dt){
             var d=fx.Design;var v=d.V;
             time+=dt;
             bool real=p.Preview==0 || p.Rehearsal;
             bool combat=real && d.Has(AstralDesign.Feedback|AstralDesign.Awaken);
             bool attack=p.Strike || p.Skill || p.Custom;
+            OldGod=fx.Form>=AstralForm.Rlyeh && d.Has(AstralDesign.Awaken);
+            // Reuse the existing gaze query. Proximity wakes the eye but doesn't count as a hit.
+            bool near=OldGod && p.Preview==0 && !p.Rehearsal && p.Focus && p.LookX*p.LookX+p.LookY*p.LookY<20.25f;
+            attention=!OldGod || p.Rehearsal || p.Preview!=0?0:near?.42f:Max(0,attention-dt);
             if(chain<=0)hits=0;
             chain=Max(0,chain-dt);life=Max(0,life-dt);doom=Max(0,doom-dt);
             heavy=Max(0,heavy-dt);riposte=Max(0,riposte-dt);avoided=Max(0,avoided-dt);slain=Max(0,slain-dt);
@@ -147,12 +171,13 @@ namespace StarColor
             if(state!=State || p.Boss || (state==3 && p.Parry))phaseAge=0;
             phaseAge+=dt;
             State=state;int offset=135+10*Max(0,state);
+            Settle(p,state==0 && v[offset]==0 && life<=0 && attention<=0,dt);
             float speed=state<0?12:3000f/v[offset+8];
             Form=state>=0 && v[offset+1]>=0?(AstralForm)v[offset+1]:fx.Form;
             Hue=state>=0?v[offset+2]:-1;Ring=state>=0?v[offset+9]:-1;Screen=state>=0?v[offset+7]:-1;
             Spread=Ease(Spread,state<0?1:v[offset+3]*.01f,speed,dt);
             Eye=state<0 || v[offset+4]<0?-1:v[offset+4]*.01f;
-            Spin=Ease(Spin,state<0?1:v[offset+5]*.01f,speed,dt);
+            Spin=Ease(Spin,(state<0?1:v[offset+5]*.01f)*(1-.68f*Sleep),speed,dt);
 
             Bind=Ease(Bind,combat && p.Binding?1:0,combat && p.Binding?9:17,dt);
             Combat=life>0;Battle=Ease(Battle,Combat?1:0,7,dt);
@@ -164,7 +189,7 @@ namespace StarColor
             pursuit=Ease(pursuit,-p.Vx*.071f,4,dt);pursuitY=Ease(pursuitY,-p.Vy*.06f,4,dt);
             if(!p.Rehearsal && d.Quality==0 && dt>0)budget=Max(.44f,Min(1,budget+dt*(dt>.025f?-.95f:dt<.019f?.29f:0)));
             else if(d.Quality!=0)budget=d.Quality==4?d.Budget*.01f:d.Quality==1?1:d.Quality==2?.76f:.44f;
-            Density=Ease(Density,(state<0?1:v[offset+6]*.01f)*budget*(1+.31f*Resonance),speed,dt);
+            Density=Ease(Density,(state<0?1:v[offset+6]*.01f)*budget*(1+.31f*Resonance)*(1-.72f*Sleep),speed,dt);
             Weight=v[134]*.01f*(d.Has(4)?1-.42f*Battle:1);
             Safety=d.Has(16)?1-.7f*Max(Battle,p.Hurt || p.Danger?1:0):1;
             Reflect=(v[132]&64)!=0 && !p.Air;
@@ -191,12 +216,13 @@ namespace StarColor
                 v.X=anchorX+dx+c*x-s*y;v.Y=anchorY+dy+c*y+s*x;
             }
         }
-        internal void Dim(AstralStrip strip,float alpha,bool center){
+        internal void Dim(AstralStrip strip,float alpha,bool center,float strikeFloor=0){
             if(strip==null || alpha>=1 && !center)return;
             for(int j=0;j<strip.Count;j++){
                 ref var v=ref strip.Vertices[j];
                 float fade=center?.32f+.68f*Clamp((Abs(v.X)+Abs(v.Y-.28f)*.42f-.24f)*.89f):1;
-                v.Opacity=(byte)(v.Opacity*Clamp(alpha*fade));
+                float level=strikeFloor>0 && v.Z==FxConfig.StrikeRow*.0005f?Max(alpha,strikeFloor):alpha;
+                v.Opacity=(byte)(v.Opacity*Clamp(level*fade));
             }
         }
     }

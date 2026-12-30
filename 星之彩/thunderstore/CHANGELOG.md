@@ -1,3 +1,9 @@
+## 1.5.1
+
+- The five Old Gods fold their wings and close their eyes at rest. Distinct nail colors and softer highlights keep the hero visible during Manifest and Judgment. Wings and sigils follow the hero’s render queue.
+- Familiars roam farther, find enemies sooner and hit more often for less damage per volley. Existing settings stay in place. Use Pets → Behavior → Reset page to try the new defaults.
+- Fixed an issue where disabling a single optional layer could hide the entire outfit.
+
 ## 1.5.0
 
 - Summon five optional familiars, each with unique idle motion, combat, Manifest attacks and a Judgment finisher. Display only is available. Familiar settings stay local.

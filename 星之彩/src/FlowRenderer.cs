@@ -122,7 +122,29 @@ namespace StarColor
             attachmentRamp.Apply(false,false);
         }
         static int overrides;
+        // One shared blade finish for inherited nail attacks. Explicit move and group swatches win.
+        static readonly Swatch blade=new Swatch();
+        static readonly int[] bladeStops=new int[Header];
+        static void UpdateBlade(int[] values,FxConfig fx){
+            if(fx==null || fx.Form<AstralForm.Rlyeh || (fx.AuraMask&FxConfig.AuraStrike)==0 ||
+                Palette.Independent(values,MovePart) || fx.Paint[FxConfig.StrikeRow-1].Colors==null){
+                blade.Release();return;
+            }
+            var paint=fx.Paint[FxConfig.StrikeRow-1];
+            var rgb=paint.Colors;
+            Array.Copy(rgb,0,bladeStops,1,4);
+            // Dense nail pixels use the innermost stop. Reserve the dark colour for the contour.
+            bladeStops[1]=rgb[2];
+            bladeStops[5]=paint.Style<0?values[5]:paint.Style;
+            bladeStops[6]=paint.Speed<0?values[6]:paint.Speed;
+            bladeStops[7]=paint.Glow<0?values[7]:Math.Min(100,paint.Glow);
+            bladeStops[8]=rgb[1];bladeStops[9]=rgb[2];
+            bladeStops[11]=Palette.Outline|rgb[0]; // dark edge on the sprite's own alpha, including on white maps
+            bladeStops[12]=values[12];
+            blade.Upload(bladeStops,0,Palette.Basic,fx);
+        }
         static Swatch For(int part){
+            if(part>=Palette.Basic && part<=Palette.Down && blade.tex && (overrides&(1<<(part-1)))==0)return blade;
             while(part>0 && (overrides & (1<<(part-1)))==0)part=Palette.Parent(part);
             return swatches[part];
         }
@@ -272,6 +294,7 @@ namespace StarColor
                 if(swatches[part]==null)swatches[part]=new Swatch();
                 swatches[part].Upload(values,offset,part,fx);
             }
+            UpdateBlade(values,config.HideArt?null:fx);
             UpdateAttachments(config.HideArt?null:fx);
             applied=values;
         }
@@ -311,6 +334,7 @@ namespace StarColor
             foreach(var m in pool)if(m)Object.Destroy(m);
             pool.Clear();additive.Clear();
             if(ribbon)Object.Destroy(ribbon);
+            blade.Release();
             foreach(var s in swatches)s?.Release();
             UpdateAttachments(null);ReleaseTrial();
             ribbon=null;shader=null;

@@ -321,6 +321,12 @@ namespace StarColor
                 case 7:
                     DrawPhases(fx);
                     tip=L("靠右的状态优先。预览不触发战斗事件。","Rightmost match wins. Preview does not trigger combat.");
+                    if(fx.Form>=AstralForm.Rlyeh){
+                        int trigger=fx.Design.V[AstralDesign.Phase+10*phase];
+                        if(phase==0 && trigger==0)tip=L("脱战收翼，静止后沉睡。调高展开可保留更多翼幅。","Wings fold out of combat. Increase Span to keep them open while resting.");
+                        if(trigger==3)tip=L("战斗中满丝或反击触发。选「满丝」可在脱战后维持。","Full silk or a counter in combat. Select Full silk to stay active at rest.");
+                        if(trigger==4)tip=L("战斗中残血触发，脱战后收起。","Low health triggers this phase in combat. It ends when combat stops.");
+                    }
                     break;
                 case 9:
                     DrawPact();

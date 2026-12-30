@@ -22,7 +22,9 @@ namespace StarColor
             senseIn=.05f;
             hasFocus=dangerCached=false;look=Vector2.zero;
             for(int i=0;i<4;i++){distances[i]=float.MaxValue;masks[i+1]=default;}
-            masks[0]=d.Has(8)?Area(0,.22f,.33f,.72f):default;
+            // Include the cloak and head, not just the narrow collision body.
+            masks[0]=!d.Has(AstralDesign.Protect)?default:fx.Form>=AstralForm.Rlyeh?
+                Area(0,.25f,.56f,1.01f):Area(0,.22f,.33f,.72f);
             if(fx.Preview==0 && (protect || d.Has(1) || (d.V[132]&1)!=0)){
                 float nearest=81;
                 var filter=new ContactFilter2D{useTriggers=true};
@@ -37,7 +39,14 @@ namespace StarColor
                     var size=box.extents;
                     float distance=(c.ClosestPoint(position)-position).sqrMagnitude;
                     if(missile && distance<12.25f)dangerCached=true;
-                    if(!missile && distance<nearest){hasFocus=true;look=delta;nearest=distance;}
+                    if(!missile && distance<nearest){
+                        // Scenery also occupies the enemy layer. Use this scan for the idle gaze.
+                        bool watch=fx.Form>=AstralForm.Rlyeh && d.Has(AstralDesign.Awaken);
+                        var actor=watch?c.GetComponentInParent<HealthManager>():null;
+                        if(!watch || actor && actor.isActiveAndEnabled && !actor.isDead && actor.hp>0){
+                            hasFocus=true;look=delta;nearest=distance;
+                        }
+                    }
                     if(!protect || distance>30 || size.x>5 || size.y>5)continue;
                     float score=distance*(missile?.44f:1);
                     int n=3;if(score>=distances[n])continue;

@@ -149,63 +149,83 @@ namespace StarColor
                     Paint(FxConfig.GroundRow, 3, 94, 94, 0x200845, 0x693cc7, 0x62ebe8, 0xffe790);
                     break;
                 case AstralForm.Rlyeh:
-                    Outfit(8,80,-2,19,48,6,8,113,52,1,92,94);
-                    Stage(12,61,53,8,102,4,4,1,2,4,5,47);
-                    Paint(1,5,89,104,0x02112a,0x057f84,0x56f6bd,0xd7fffe);
-                    Paint(2,6,59,91,0x02112a,0x057f84,0xeabd76,0xd7fffe);
-                    Paint(3,4,132,124,0x02112a,0xeabd76,0xd7fffe,0xffffff);
-                    Paint(4,5,117,92,0x02112a,0x057f84,0x56f6bd,0xd7fffe);
-                    Paint(5,7,47,69,0x02112a,0x057f84,0x56f6bd,0xd7fffe);
-                    Paint(6,3,72,76,0x02112a,0x057f84,0xeabd76,0xd7fffe);
-                    Paint(7,5,62,85,0x02112a,0x057f84,0x56f6bd,0xd7fffe);
+                    Outfit(8,80,-2,19,48,6,8,113,43,1,92,94);
+                    Stage(12,61,45,8,102,4,4,1,2,4,5,32);
+                    // Abyssal jade, antique brass and coral
+                    Paint(1,5,87,77,0x090d35,0x115098,0x18dbba,0xb8ffec);
+                    Paint(2,6,56,72,0x211233,0x955030,0xf5b860,0xffeaca);
+                    Paint(3,4,130,93,0x340724,0xe0354c,0xffa15b,0xfff9dc);
+                    Paint(4,5,116,76,0x0b1745,0x104498,0x2ccedb,0xccffdd);
+                    Paint(5,7,49,48,0x080923,0x322975,0x5a93cc,0x9ae4f4);
+                    Paint(6,3,66,63,0x1d0d2f,0xa23e45,0xf68851,0xffe5a3);
+                    Paint(7,5,65,68,0x041536,0x087080,0x41e6bc,0xddfbe2);
+                    Paint(8,5,110,76,0x0e0c39,0x168488,0x55ead0,0xd4faff);
+                    Paint(9,6,137,110,0x3c0928,0xfe4c3b,0xffc04f,0xfffff0);
+                    Paint(10,3,46,44,0x080b20,0x143767,0x3c9cc4,0x9bfcda);
                     fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=81; fx.Design.V[AstralDesign.Ceiling]=90;
                     break;
                 case AstralForm.Gate:
-                    Outfit(3,127,-1,19,48,4,10,121,52,8,92,94);
-                    Stage(6,61,53,10,102,0,0,1,1,4,5,47);
-                    Paint(1,3,89,104,0x190935,0x7158d3,0xebb2ff,0xeaffff);
-                    Paint(2,6,59,91,0x190935,0x7158d3,0x7ee7ff,0xeaffff);
-                    Paint(3,4,132,124,0x190935,0x7ee7ff,0xeaffff,0xffffff);
-                    Paint(4,3,117,92,0x190935,0x7158d3,0xebb2ff,0xeaffff);
-                    Paint(5,7,47,69,0x190935,0x7158d3,0xebb2ff,0xeaffff);
-                    Paint(6,3,72,76,0x190935,0x7158d3,0x7ee7ff,0xeaffff);
-                    Paint(7,3,62,85,0x190935,0x7158d3,0xebb2ff,0xeaffff);
+                    Outfit(3,127,-1,19,48,4,10,121,43,8,92,94);
+                    Stage(6,61,45,10,102,0,0,1,1,4,5,32);
+                    // Sapphire gates, rose quartz and starlight
+                    Paint(1,3,82,74,0x100732,0x373dab,0xac72ef,0xffd4fc);
+                    Paint(2,6,62,72,0x190d50,0x375ece,0x53ddff,0xe7ffff);
+                    Paint(3,4,124,96,0x310c3c,0xd04f88,0xffb666,0xfff8d9);
+                    Paint(4,3,113,75,0x120844,0x6432ba,0xf974c7,0xffe8fe);
+                    Paint(5,7,49,44,0x0c0826,0x252f84,0x5a7fdc,0xa8e6ff);
+                    Paint(6,3,79,62,0x300c41,0xa7338d,0xff95d7,0xffe6f5);
+                    Paint(7,3,62,63,0x110938,0x3547a3,0x5dd5ff,0xe5faff);
+                    Paint(8,2,127,78,0x160941,0x255ab8,0x66ddff,0xf3ffff);
+                    Paint(9,6,134,108,0x4a1139,0xff7926,0xffd858,0xfffff5);
+                    Paint(10,7,54,40,0x070622,0x351973,0x7653b6,0xf9adec);
                     fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=514; fx.Design.V[AstralDesign.Ceiling]=90;
                     break;
                 case AstralForm.Chaos:
-                    Outfit(1,90,0,19,48,5,6,103,52,2,92,94);
-                    Stage(10,61,53,6,102,2,0,1,4,4,5,47);
-                    Paint(1,6,89,104,0x180b26,0xa14617,0xffcc61,0xffffda);
-                    Paint(2,6,59,91,0x180b26,0xa14617,0xf4304a,0xffffda);
-                    Paint(3,4,132,124,0x180b26,0xf4304a,0xffffda,0xffffff);
-                    Paint(4,6,117,92,0x180b26,0xa14617,0xffcc61,0xffffda);
-                    Paint(5,7,47,69,0x180b26,0xa14617,0xffcc61,0xffffda);
-                    Paint(6,3,72,76,0x180b26,0xa14617,0xf4304a,0xffffda);
-                    Paint(7,6,62,85,0x180b26,0xa14617,0xffcc61,0xffffda);
+                    Outfit(1,90,0,19,48,5,6,103,43,2,92,94);
+                    Stage(10,61,45,6,102,2,0,1,4,4,5,32);
+                    // Lacquer red, sun gold and glacial steel
+                    Paint(1,6,99,78,0x140b20,0x8e1331,0xf64d37,0xffc473);
+                    Paint(2,6,61,82,0x1e1025,0xb76413,0xffd770,0xfff3c9);
+                    Paint(3,4,136,89,0x081a37,0x066c9b,0x3debf4,0xe8ffff);
+                    Paint(4,1,117,76,0x1c0625,0xa91c32,0xff7d32,0xffe0a2);
+                    Paint(5,7,46,50,0x160b22,0x781943,0xcf4f35,0xffac61);
+                    Paint(6,6,78,67,0x0e112a,0x00728a,0x44c8d9,0xb6fdff);
+                    Paint(7,6,61,62,0x230e26,0x984124,0xe9a052,0xfff3af);
+                    Paint(8,1,129,80,0x1a0c23,0xc62b41,0xfe8f43,0xffe7c9);
+                    Paint(9,2,158,116,0x061a48,0x058bdd,0x51f8ff,0xf6ffff);
+                    Paint(10,7,50,44,0x120823,0x690f37,0xa63461,0xd57466);
                     fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=37; fx.Design.V[AstralDesign.Ceiling]=90;
                     break;
                 case AstralForm.Forest:
-                    Outfit(8,37,1,19,48,6,12,114,52,16,92,94);
-                    Stage(11,61,53,12,102,1,4,1,2,4,5,47);
-                    Paint(1,5,89,104,0x120d1f,0x416243,0xcace89,0xffefcc);
-                    Paint(2,6,59,91,0x120d1f,0x416243,0xfc245a,0xffefcc);
-                    Paint(3,4,132,124,0x120d1f,0xfc245a,0xffefcc,0xffffff);
-                    Paint(4,5,117,92,0x120d1f,0x416243,0xcace89,0xffefcc);
-                    Paint(5,7,47,69,0x120d1f,0x416243,0xcace89,0xffefcc);
-                    Paint(6,3,72,76,0x120d1f,0x416243,0xfc245a,0xffefcc);
-                    Paint(7,5,62,85,0x120d1f,0x416243,0xcace89,0xffefcc);
+                    Outfit(8,37,1,19,48,6,12,114,43,16,92,94);
+                    Stage(11,61,45,12,102,1,4,1,2,4,5,32);
+                    // Emerald briars, orchid flowers and citron pollen
+                    Paint(1,5,78,79,0x0c142b,0x096453,0x82d875,0xffeed0);
+                    Paint(2,6,67,73,0x240b38,0xa62966,0xf86fa9,0xffe1b6);
+                    Paint(3,4,128,97,0x2c1927,0xd88523,0xf5fc60,0xffffe9);
+                    Paint(4,5,114,84,0x0d1534,0x11674e,0x14d7b1,0xf4f5aa);
+                    Paint(5,7,44,49,0x161027,0x3a255d,0x8870ae,0xedb4bc);
+                    Paint(6,3,68,58,0x38102c,0xac384d,0xff8b68,0xfff1ae);
+                    Paint(7,5,65,61,0x081a28,0x08605f,0x61c585,0xfcfac2);
+                    Paint(8,3,98,72,0x0e1436,0x285e41,0x9ddb42,0xfbf9c0);
+                    Paint(9,3,143,107,0x430b53,0xff268e,0xffabcf,0xfffff0);
+                    Paint(10,5,50,41,0x081026,0x2d1845,0x613c82,0xd799ca);
                     fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=152; fx.Design.V[AstralDesign.Ceiling]=90;
                     break;
                 case AstralForm.Nucleus:
-                    Outfit(3,163,2,19,48,2,7,124,52,34,92,94);
-                    Stage(12,61,53,7,102,2,3,1,3,4,5,47);
-                    Paint(1,1,89,104,0x240422,0xb61229,0xff763b,0xfff8be);
-                    Paint(2,6,59,91,0x240422,0xb61229,0xffc133,0xfff8be);
-                    Paint(3,4,132,124,0x240422,0xffc133,0xfff8be,0xffffff);
-                    Paint(4,1,117,92,0x240422,0xb61229,0xff763b,0xfff8be);
-                    Paint(5,7,47,69,0x240422,0xb61229,0xff763b,0xfff8be);
-                    Paint(6,3,72,76,0x240422,0xb61229,0xffc133,0xfff8be);
-                    Paint(7,1,62,85,0x240422,0xb61229,0xff763b,0xfff8be);
+                    Outfit(3,163,2,19,48,2,7,124,43,34,92,94);
+                    Stage(12,61,45,7,102,2,3,1,3,4,5,32);
+                    // Violet gravity well, ember red and blue corona
+                    Paint(1,1,106,76,0x120426,0x951348,0xff5820,0xffc468);
+                    Paint(2,6,78,69,0x0a0c41,0x4932c6,0x9c77ff,0xd6e7ff);
+                    Paint(3,4,139,95,0x2c031c,0xff3d13,0xffc52c,0xfff9db);
+                    Paint(4,1,137,80,0x1d0732,0x951452,0xff5356,0xffe391);
+                    Paint(5,7,48,46,0x0b0829,0x3a1874,0xb14fbd,0xfda8c4);
+                    Paint(6,3,69,60,0x201135,0xbd3b0a,0xff8c14,0xffe68b);
+                    Paint(7,1,76,68,0x1e072b,0xa51135,0xff6e22,0xfff899);
+                    Paint(8,4,120,77,0x120536,0x4136ce,0x6daaff,0xe8f1ff);
+                    Paint(9,4,151,113,0x0d0a54,0x5251fc,0x75d9ff,0xffffff);
+                    Paint(10,7,41,40,0x0a0427,0x331168,0x9c299f,0xd968b2);
                     fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=260; fx.Design.V[AstralDesign.Ceiling]=90;
                     break;
                 default:
@@ -213,7 +233,11 @@ namespace StarColor
                     state.Select(Card(0), 0);
                     break;
             }
-            if (fx.NewArt) {
+            if (form >= AstralForm.Rlyeh) {
+                // Keep the independently painted action layers. Reduce particle overlap during the two peaks.
+                fx.Design.V[AstralDesign.Phase + 3*10 + 6] = 118;
+                fx.Design.V[AstralDesign.Phase + 5*10 + 6] = 136;
+            } else if (fx.NewArt) {
                 // Start the action layers in harmony with their outfit, then edit each independently.
                 fx.Paint[FxConfig.StepsRow-1].CopyFrom(fx.Paint[FxConfig.TrailRow-1]);
                 fx.Paint[FxConfig.StrikeRow-1].CopyFrom(fx.Paint[(form==AstralForm.Chronos?FxConfig.EyeRow:FxConfig.WingRow)-1]);
