@@ -6,11 +6,11 @@ using GlobalEnums;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.4.0.0")]
 
 namespace StarColor
 {
-    [BepInPlugin(Id,"星之彩","1.3.0")]
+    [BepInPlugin(Id,"星之彩","1.4.0")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         public const string Id="local.silksong.starcolor";
@@ -57,17 +57,25 @@ namespace StarColor
                 catch{state=new Palette();}
                 warning="backup";
             }
-            Logger.LogInfo($"星之彩 1.3.0 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
+            Logger.LogInfo($"星之彩 1.4.0 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
         }
         void Start(){
             if(!Supported){warning="gpu";return;}
             CrestHooks.Install(Logger);
+            CombatSignals.Install(inputHooks,Logger);
+            SkinLinks.Install(Logger);
             Apply();
         }
         void Apply(){
             if(Supported)FlowRenderer.ConfigureSkin(state,visible && (tab==0 || tab==1 || tab==4));
         }
+        readonly LookHistory history=new LookHistory();
+        bool pendingDrag;
         void Changed(){
+            if(visible && (tab==0 || tab==1 || tab==4)){
+                if(drag!=0)pendingDrag=true;
+                else{history.Record(state);pendingDrag=false;}
+            }
             dirty=true;
             Apply();
         }
@@ -85,12 +93,13 @@ namespace StarColor
         void Show(bool on){
             if(visible==on)return;
             visible=on;
-            fxCue=0;
+            fxCue=0;phasePreview=false;isSkin=false;pendingDrag=false;
             openEditor=on?this:null;
             pending=null;
             pickingMove=false;
             notice=null;
             if(on){
+                history.Start(state);
                 RefreshLanguage();
                 crestKey=null;
                 blocked=HeroController.UnsafeInstance;
@@ -152,6 +161,7 @@ namespace StarColor
             try{inputHooks?.UnpatchSelf();}
             catch(Exception ex){Logger.LogWarning("Unable to remove input hooks. "+ex.Message);}
             CrestHooks.Remove();
+            SkinLinks.Clear();
             FlowRenderer.Shutdown();
             DisposeEditor();
         }

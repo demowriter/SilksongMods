@@ -4,7 +4,7 @@ using System.Globalization;
 namespace StarColor
 {
     // Appended to #FX. Zero keeps the original Astral rig for old saves.
-    internal enum AstralForm { Astral, Eclipse, Tempest, Tide, Blossom, Luna, Wyrm, Chronos, Wraith, Plume }
+    internal enum AstralForm { Astral, Eclipse, Tempest, Tide, Blossom, Luna, Wyrm, Chronos, Wraith, Plume, Rlyeh, Gate, Chaos, Forest, Nucleus }
 
     internal sealed class AstralPaint
     {
@@ -86,16 +86,19 @@ namespace StarColor
         };
         internal int Sigil, SigilSize = 100, SigilOpacity = 60;
         internal AstralForm Form;
+        internal AstralDesign Design=new AstralDesign();
+        internal bool HasArt=>AuraMask!=0 || Design.Active;
+        internal bool Border=>ScreenEnabled || (AuraMask&AuraScreen)!=0 && Design.Has(1);
         internal int Inner, InnerSize=60, InnerOpacity=70, Ground, GroundSize=100, GroundOpacity=75;
         internal int Steps, Strike, IdleScreen, StrikeScreen, HurtScreen, FastScreen, ScreenOpacity=52;
         internal bool ScreenEnabled => (AuraMask & AuraScreen)!=0 && (IdleScreen|StrikeScreen|HurtScreen|FastScreen)!=0;
         internal bool NewArt => Form >= AstralForm.Luna;
         internal bool UsesRingPage(bool extended) =>
+            ((AuraMask & AuraSigil)!=0 && Design.UsesRing(extended)) ||
             ((AuraMask & AuraSigil) != 0 && (Sigil >= 4) == extended) ||
             ((AuraMask & AuraInner) != 0 && (Inner >= 4) == extended) ||
             ((AuraMask & AuraGround) != 0 && (Ground >= 4) == extended);
 
-        // The desktop editor mutates this instance. Only rebind when a page or layer changes.
         internal int LayerKey => AuraMask | ((int)Form<<16) | (UsesRingPage(false)?1<<20:0) |
             (UsesRingPage(true)?1<<21:0) | (ScreenEnabled?1<<22:0);
 
@@ -154,6 +157,7 @@ namespace StarColor
 
         internal void Reset()
         {
+            Design = new AstralDesign { Quality=Design.Quality };
             SplitMode = SplitOff;
             SplitAngle = 0;
             SplitOffset = 0;
@@ -185,6 +189,7 @@ namespace StarColor
             result.Append($",{(int)Form},{Inner},{InnerSize},{InnerOpacity},{Ground},{GroundSize},{GroundOpacity}," +
                           $"{Steps},{Strike},{IdleScreen},{StrikeScreen},{HurtScreen},{FastScreen},{ScreenOpacity}");
             for (int i=5;i<Paint.Length;i++) result.Append(Paint[i].Encode());
+            for(int i=AstralDesign.Start;i<AstralDesign.Fields;i++) result.Append(',').Append(Design.V[i]);
             return result.ToString();
         }
 
@@ -194,7 +199,14 @@ namespace StarColor
             if (string.IsNullOrEmpty(line) || !line.StartsWith("#FX:", StringComparison.Ordinal)) return fx;
             var parts = line.Substring(4).Split(',');
             // A truncated extension must not clamp a 16-bit mask to every old attachment.
-            if (parts.Length < 13 || (parts.Length > 53 && parts.Length < 101)) return fx;
+            if (parts.Length < 13 || (parts.Length > 53 && parts.Length < 101) ||
+                (parts.Length>101 && parts.Length!=AstralDesign.Fields)) return fx;
+            if(parts.Length==AstralDesign.Fields){
+                var data=new int[AstralDesign.Fields];
+                for(int i=AstralDesign.Start;i<data.Length;i++)
+                    if(!int.TryParse(parts[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out data[i]))return fx;
+                if(!fx.Design.Read(data))return fx;
+            }
             int Read(int i, int def, int min, int max)
             {
                 if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)) return def;
@@ -223,7 +235,7 @@ namespace StarColor
             fx.SigilOpacity = Read(16,60,10,100);
             if (parts.Length > 52) {
                 int form = Read(52,0,0,int.MaxValue);
-                if (form <= (int)(extended ? AstralForm.Plume : AstralForm.Blossom)) fx.Form=(AstralForm)form;
+                if (form <= (int)(parts.Length==AstralDesign.Fields ? AstralForm.Nucleus : extended ? AstralForm.Plume : AstralForm.Blossom)) fx.Form=(AstralForm)form;
             }
             if (extended) {
                 fx.Inner = Read(53,0,0,12); fx.InnerSize = Read(54,60,30,90); fx.InnerOpacity = Read(55,70,10,100);

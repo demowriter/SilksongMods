@@ -10,6 +10,29 @@ namespace StarColor
     {
         string crestKey,notice;
         int[] pending;
+        FxConfig pendingFx;
+        int selectedSlot,slotPage,linkPage,skinChoice;
+        string editName;
+        bool isSkin,starsOnly;
+        readonly System.Collections.Generic.List<int> stars=new System.Collections.Generic.List<int>();
+        void ShowFavorites(bool on){
+            stars.Clear();
+            if(on)for(int i=0;i<state.Slots.Count;i++)if(state.Slots[i]?.Favorite==true)stars.Add(i);
+            starsOnly=stars.Count>0;
+            if(on && !starsOnly)Notify(L("暂无收藏方案","No favorite looks yet"));
+            SelectSlot(starsOnly?stars[0]:0);
+        }
+        string SlotTitle(int i){
+            var item=state.Slots[i];
+            if(item==null)return L("空位","Empty");
+            return (item.Favorite?"★ ":"")+(string.IsNullOrEmpty(item.Name)?L("方案 ","Look ")+(i+1):item.Name);
+        }
+        void SelectSlot(int i){
+            selectedSlot=i;slotPage=(starsOnly?stars.IndexOf(i):i)/4;editName=state.Slots[i]?.Name??"";confirm=-1;
+            GUI.FocusControl(null);
+        }
+        void SaveLibrary(){dirty=true;Flush();confirm=-1;}
+        string LookName(FxConfig fx)=>fx==null?L("仅配色","Colors only"):!fx.HasArt?L("无装扮","No outfit"):(en?ComboTitlesEn:ComboTitlesZh)[(int)fx.Form];
         float noticeUntil;
         void Notify(string message){notice=message;noticeUntil=Time.unscaledTime+4;}
         string Equipped(){
@@ -54,14 +77,24 @@ namespace StarColor
             string equipped=Equipped();
             if(!Palette.ValidKey(equipped))equipped=null;
             if(crestKey==null)crestKey=equipped??"Hunter";
-            Text(20,64,454,35,L("装备时自动切换","Switch on equip"),18,Ink,false,true);
+            SkinLinks.Refresh(HeroController.UnsafeInstance);
+            int skins=SkinLinks.Count;
+            if(skins==0 && isSkin){isSkin=false;crestKey=equipped??"Hunter";}
+            if(Button(20,67,114,30,L("纹章","Crest"),!isSkin)){
+                isSkin=false;crestKey=equipped??"Hunter";confirm=-1;
+            }
+            if(Button(142,67,315,30,skins==0?L("尚未识别皮肤","No skin detected"):L("皮肤  ·  ","Skin  ·  ")+SkinLinks.At(skinChoice).Substring(SkinLinks.Prefix.Length)+(skins>1?"  ▸":""),isSkin,skins>0)){
+                if(isSkin)skinChoice=(skinChoice+1)%skins;
+                isSkin=true;confirm=-1;
+            }
+            if(isSkin)crestKey=SkinLinks.At(skinChoice);
             if(Button(470,67,256,30,L("当前  ·  ","Equipped  ·  ")+CrestName(equipped),crestKey==equipped,equipped!=null)){
-                crestKey=equipped;confirm=-1;
+                isSkin=false;crestKey=equipped;confirm=-1;
             }
             int n=KnownCrests.Length-(CrestHooks.Ready?0:1);
             for(int i=0;i<n;i++){
                 string key=KnownCrests[i];int x=20+i%5*143,y=111+43*(i/5);
-                if(Button(x,y,135,38,CrestName(key),key==crestKey)){crestKey=key;confirm=-1;}
+                if(Button(x,y,135,38,CrestName(key),key==crestKey)){isSkin=false;crestKey=key;confirm=-1;}
                 var swatch=state.Linked(key);
                 if(swatch!=null && swatch[0]!=Palette.Original)Strip(x+7,y+31,121,3,swatch,0);
                 else if(swatch!=null)Fill(x+7,y+31,121,2,Muted);
@@ -69,41 +102,46 @@ namespace StarColor
             int[] linked=state.Linked(crestKey);
             bool original=linked!=null && linked[0]==Palette.Original;
             string assignment=linked==null?L("跟随总体","Global"):original?L("保留原色","Original"):NameAt(Palette.CardFor(linked[0]));
-            Text(20,253,522,39,CrestName(crestKey)+"  /  "+assignment,17,Ink,false,true);
+            Text(20,253,512,39,(isSkin?crestKey.Substring(SkinLinks.Prefix.Length):CrestName(crestKey))+"  /  "+assignment+(linked!=null && !original?"  ·  "+LookName(state.LinkedEffects(crestKey)):""),17,Ink,false,true);
             if(linked!=null && !original)Strip(536,268,189,8,linked,0);
             if(Button(20,302,167,36,L("跟随总体","Follow global"),linked==null))SetLink(null);
             if(Button(197,302,167,36,L("保留原色","Use original"),original))SetLink(Palette.Off);
             if(Button(374,302,167,36,confirm==7?L("确认替换","Confirm replace"):L("绑定当前编辑","Pin current"))){
                 if(linked!=null && !original && confirm!=7)confirm=7;
-                else SetLink(state.Current);
+                else SetLink(state.Current,state.Fx);
             }
             if(Button(551,302,175,36,L("载入到编辑","Load in editor"),false,linked!=null && !original)){
-                state.Load(linked);part=0;SwitchTab(0);Changed();return;
+                state.LoadLook(linked,state.LinkedEffects(crestKey));part=0;SwitchTab(0);Changed();return;
             }
-            Text(20,351,700,28,L("或从我的方案绑定快照","Or copy a saved profile"),14,Muted);
-            for(int i=0;i<4;i++){
-                int x=20+177*i;var v=state.Slots[i];
-                if(Button(x,389,167,49,confirm==i?L("确认替换","Confirm replace"):L("方案 ","Slot ")+(i+1),false,v!=null)){
-                    if(linked!=null && !original && confirm!=i)confirm=i;
-                    else SetLink(v);
+            Text(20,351,424,28,L("从我的方案绑定整套快照","Pin a saved look"),14,Muted);
+            int pages=(state.Slots.Count+3)/4;
+            linkPage=Mathf.Clamp(linkPage,0,pages-1);
+            if(Button(536,349,54,30,"‹",false,linkPage>0)){linkPage--;confirm=-1;}
+            Text(591,349,80,30,(linkPage+1)+" / "+pages,13,Ink,true);
+            if(Button(672,349,54,30,"›",false,linkPage+1<pages)){linkPage++;confirm=-1;}
+            for(int row=0;row<4;row++){
+                int i=linkPage*4+row;if(i>=state.Slots.Count)break;
+                int x=20+177*row;var v=state.Slots[i];
+                if(Button(x,389,167,49,confirm==100+i?L("确认替换","Confirm replace"):SlotTitle(i),false,v!=null)){
+                    if(linked!=null && !original && confirm!=100+i)confirm=100+i;
+                    else SetLink(v.Colors,v.Effects);
                 }
-                if(v!=null)Strip(x+10,427,147,4,v,0);
+                if(v!=null)Strip(x+10,427,147,4,v.Colors,0);
             }
-            Text(20,452,702,36,L("绑定保留独立快照。修改后重新绑定才会更新，卸下纹章自动恢复。","Bindings keep a snapshot. Pin again after editing. Unequipping restores your colors."),14,Muted);
-            Footer(CrestHooks.Ready?L("深渊三形态共用一份绑定，眼色在总体或角色中设置。","Abyss forms share a binding. Set eye color under Global or Hero."):
-                L("第三方纹章可在装备后点击右上角绑定。","Equip a custom crest and click its name above to bind it."));
+            Text(20,452,702,36,L("绑定保存独立快照，修改方案后需重新绑定。优先级为纹章、皮肤、总体。","Bindings keep a snapshot. Priority is crest, skin, then global."),14,Muted);
+            Footer(L("点击皮肤名轮换当前启用的资源包。卸下后自动恢复。","Click the skin name to cycle active packs. Removing a pack restores the fallback."));
         }
-        void SetLink(int[] colors){
+        void SetLink(int[] colors,FxConfig fx=null){
             try{
-                state.Link(crestKey,colors);
+                state.Link(crestKey,colors,fx);
                 if(colors!=null && colors[0]!=Palette.Original)state.Enabled=true;
-                Changed();Flush();confirm=-1;Notify(L("纹章设置已更新","Crest updated"));
+                Changed();Flush();confirm=-1;Notify(L("自动切换设置已更新","Binding updated"));
             }catch(Exception ex){Logger.LogWarning(ex.Message);Notify(L("无法保存绑定","Cannot save binding"));}
         }
         string ShareFolder=>Path.Combine(Paths.ConfigPath,"StarColor");
         void Export(bool file){
             try{
-                string payload=Palette.Share(state.Current);
+                string payload=Palette.ShareLook(state.Current,state.Fx);
                 if(file){
                     Directory.CreateDirectory(ShareFolder);
                     var name="StarColor-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".starcolor";
@@ -122,50 +160,92 @@ namespace StarColor
                 if(file){
                     string target=Path.Combine(ShareFolder,"Import.starcolor");
                     if(!File.Exists(target)){Directory.CreateDirectory(ShareFolder);Notify(L("请先放入 ","Place the file at ")+"BepInEx/config/StarColor/Import.starcolor");return;}
-                    if(new FileInfo(target).Length>6200)throw new InvalidDataException();
+                    if(new FileInfo(target).Length>Palette.CodeLimit+8)throw new InvalidDataException();
                     code=File.ReadAllText(target);
                 }else code=GUIUtility.systemCopyBuffer;
-                pending=Palette.Import(code);
-                if(pending==null)throw new InvalidDataException();
+                if(!Palette.ImportLook(code,out pending,out pendingFx))throw new InvalidDataException();
                 notice=null;
             }catch(Exception){Notify(L("不是有效的星之彩分享码，原方案未改动。","Invalid StarColor data. Your palette is unchanged."));}
         }
         void DrawSlots(){
-            Text(20,65,705,32,L("整套方案","Saved profiles"),18,Ink,false,true);
-            Text(20,99,705,25,L("保存和导出使用编辑页的当前配色，载入不会改动纹章绑定。","Save and export the editor palette. Loading preserves crest bindings."),14,Muted);
-            for(int i=0;i<4;i++){
-                var v=state.Slots[i];
-                int y=132+i*65;
-                Box(20,y,706,57,9,Slate);
-                Text(34,y,82,57,L("方案  ","Slot  ")+(i+1),16,Ink,false,true);
-                if(v==null)Text(129,y,159,57,L("空位","Empty"),14,Muted);
-                else{
-                    Text(129,y+4,307,26,NameAt(Palette.CardFor(v[0]))+"   /   "+TextureName(Palette.Primary(v[5]))+"   /   "+ModeName(v[10]),14,Ink);
-                    Strip(129,y+35,288,9,v,0);
+            if(editName==null || selectedSlot>=state.Slots.Count)ShowFavorites(starsOnly);
+            int count=starsOnly?stars.Count:state.Slots.Count;
+            int pages=(count+3)/4;
+            int Visible(int n)=>starsOnly?stars[n]:n;
+            Text(20,63,108,31,L("我的方案","Saved looks"),16,Ink,false,true);
+            if(Button(129,64,91,30,starsOnly?L("★ 收藏","★ Favorites"):L("全部","All"),starsOnly,true,13)){
+                ShowFavorites(!starsOnly);return;
+            }
+            if(Button(230,64,45,30,"‹",false,slotPage>0))SelectSlot(Visible((slotPage-1)*4));
+            Text(276,64,69,30,(slotPage+1)+" / "+pages,13,Ink,true);
+            if(Button(346,64,45,30,"›",false,slotPage+1<pages))SelectSlot(Visible((slotPage+1)*4));
+            if(Button(404,64,322,30,L("＋  将当前编辑另存为新方案","＋  Save editor as new profile"))){
+                starsOnly=false;SelectSlot(state.AddSlot(new Look(state.Current,state.Fx)));SaveLibrary();return;
+            }
+            for(int row=0;row<4;row++){
+                int index=slotPage*4+row;if(index>=count)break;
+                int i=Visible(index);
+                var v=state.Slots[i];int y=105+row*72;
+                var rect=new Rect(20,y,371,65);
+                Box(20,y,371,65,8,selectedSlot==i?Focused:Hover(rect)?Panel:Slate);
+                if(Click(rect)){SelectSlot(i);return;}
+                int x=33;
+                if(v?.Effects!=null && v.Effects.HasArt){
+                    ArtButton(new Rect(26,y+4,66,57),"",(int)v.Effects.Form,false,false);x=102;
                 }
-                if(Button(452,y+12,102,33,L("载入","Load"),false,v!=null)){
-                    state.LoadSlot(i);part=0;SwitchTab(0);Changed();return;
-                }
-                if(Button(565,y+12,148,33,v==null?L("保存","Save"):confirm==i?L("确认覆盖","Confirm replace"):L("覆盖","Replace"),confirm==i)){
-                    if(v==null || confirm==i){state.SaveSlot(i);confirm=-1;Changed();Flush();}
-                    else confirm=i;
+                Text(x,y+4,375-x,25,(i+1).ToString("00")+"    "+SlotTitle(i),14,v!=null?Ink:Muted,false,true);
+                if(v==null)continue;
+                Text(x,y+27,375-x,22,NameAt(Palette.CardFor(v.Colors[0]))+"   ·   "+LookName(v.Effects),13,Muted);
+                Strip(x,y+51,375-x,6,v.Colors,0);
+            }
+            var item=state.Slots[selectedSlot];bool has=item!=null;
+            Box(404,105,322,281,9,Slate);
+            Box(416,117,211,34,6,Night);
+            editName=GUI.TextField(new Rect(418,117,207,34),editName,28,field).Replace("\t","").Replace("\r","").Replace("\n","").Replace("\0","");
+            if(Button(635,117,79,34,L("改名","Rename"),false,has,13)){
+                item.Name=editName.Trim();SaveLibrary();
+            }
+            if(Button(416,162,145,36,L("载入编辑","Load"),false,has)){
+                state.LoadSlot(selectedSlot);part=0;SwitchTab(0);Changed();return;
+            }
+            if(Button(569,162,145,36,!has?L("保存","Save"):confirm==1?L("确认覆盖","Confirm replace"):L("覆盖","Replace"),confirm==1)){
+                if(has && confirm!=1)confirm=1;
+                else{state.SaveSlot(selectedSlot);state.Slots[selectedSlot].Name=editName.Trim();SaveLibrary();return;}
+            }
+            if(Button(416,208,145,36,L("复制方案","Duplicate"),false,has)){
+                var copy=item.Copy();copy.Name=(string.IsNullOrEmpty(item.Name)?SlotTitle(selectedSlot):item.Name)+L(" 副本"," copy");
+                if(copy.Name.Length>28)copy.Name=copy.Name.Substring(0,28);
+                starsOnly=false;SelectSlot(state.AddSlot(copy));SaveLibrary();return;
+            }
+            if(Button(569,208,145,36,has && item.Favorite?L("取消收藏","Unfavorite"):L("收藏","Favorite"),has && item.Favorite,has)){
+                item.Favorite=!item.Favorite;SaveLibrary();if(starsOnly)ShowFavorites(true);return;
+            }
+            for(int j=0;j<2;j++){
+                int next=selectedSlot+(j==0?-1:1);
+                if(Button(416+j*153,254,145,36,j==0?L("上移","Move up"):L("下移","Move down"),false,has && !starsOnly && next>=0 && next<state.Slots.Count && state.Slots[next]!=null)){
+                    state.MoveSlot(selectedSlot,next);SelectSlot(next);SaveLibrary();return;
                 }
             }
+            if(Button(416,300,298,34,confirm==2?L("再次点击删除","Click again to delete"):L("删除方案","Delete"),confirm==2,has)){
+                if(confirm!=2)confirm=2;
+                else{state.DeleteSlot(selectedSlot);if(starsOnly)ShowFavorites(true);else SelectSlot(Math.Min(selectedSlot,state.Slots.Count-1));SaveLibrary();return;}
+            }
+            Text(416,341,298,34,L("绑定与收藏均保存在本机","Bindings and favorites stay local."),13,Muted,true);
             if(pending!=null){
-                Text(20,406,416,27,L("替换编辑内容  /  ","Replace editor palette  /  ")+NameAt(Palette.CardFor(pending[0])),15,Warm);
-                Strip(20,445,382,10,pending,0);
-                if(Button(427,411,150,44,L("确认导入","Import"),true)){
-                    state.Load(pending);part=0;SwitchTab(0);Changed();Flush();return;
+                Text(20,405,400,30,NameAt(Palette.CardFor(pending[0]))+"   ·   "+LookName(pendingFx),15,Warm);
+                Strip(20,441,378,10,pending,0);
+                if(Button(418,409,148,44,L("确认导入","Import"),true)){
+                    state.LoadLook(pending,pendingFx);part=0;SwitchTab(0);Changed();Flush();return;
                 }
-                if(Button(588,411,138,44,L("取消","Cancel")))pending=null;
+                if(Button(577,409,149,44,L("取消","Cancel")))pending=null;
             }else{
-                if(Button(20,408,168,39,L("复制分享码","Copy code")))Export(false);
-                if(Button(199,408,168,39,L("导入分享码","Paste code")))Import(false);
-                if(Button(378,408,168,39,L("导出文件","Export file")))Export(true);
-                if(Button(557,408,169,39,L("导入文件","Import file")))Import(true);
-                Text(20,456,705,31,L("文件导入位置  ","File import  ")+"BepInEx/config/StarColor/Import.starcolor",13,Muted);
+                if(Button(20,403,168,39,L("复制分享码","Copy code")))Export(false);
+                if(Button(199,403,168,39,L("导入分享码","Paste code")))Import(false);
+                if(Button(378,403,168,39,L("导出文件","Export file")))Export(true);
+                if(Button(557,403,169,39,L("导入文件","Import file")))Import(true);
+                Text(20,454,705,31,L("文件导入位置  ","Import from  ")+"BepInEx/config/StarColor/Import.starcolor",13,Muted);
             }
-            Footer(L("分享只包含当前配色与开关，不含存档、热键和纹章绑定。","Shares contain colors and options only. Saves, keys and crest bindings stay local."));
+            Footer(L("导出当前编辑的配色、装扮、觉醒和神迹。旧分享码只更新配色。","Exports editor colors, outfit, phases and omens. Older codes replace colors only."));
         }
     }
 }

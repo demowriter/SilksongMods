@@ -15,13 +15,13 @@ namespace StarColor
         static readonly string[] SplitModesZh = { "关闭", "线性", "波浪", "内外核", "条带", "四象限", "菱格", "锯齿", "墨渍" };
         static readonly string[] SplitModesEn = { "Off", "Linear", "Wave", "Radial", "Band", "Cross", "Diamond", "Zigzag", "Blotch" };
 
-        static readonly string[] ComboTitlesZh = { "星渊", "日蚀圣裁", "霜雷天罚", "冥海挽歌", "绯樱神祭", "月魄蝶梦", "烬狱龙骨", "天衡圣轮", "幽冥魂幡", "虹羽天演" };
-        static readonly string[] ComboTitlesEn = { "Astral", "Eclipse", "Tempest", "Undertow", "Rose Rite", "Luna", "Hellwyrm", "Chronos", "Wraith", "Prism" };
-        static readonly string[] FormsZh = { "星渊", "日蚀", "霜雷", "冥海", "绯樱", "月魄", "龙骨", "天衡", "魂幡", "虹羽" };
-        static readonly string[] FormsEn = { "Astral", "Solar", "Storm", "Tide", "Rose", "Luna", "Wyrm", "Chronos", "Wraith", "Plume" };
-        static readonly int[] ComboAccents = { 0x7ce5e0, 0xffc36d, 0x80dfff, 0x70ebc8, 0xffa4c9, 0xb7afff, 0xff8650, 0xffda95, 0x78ffcb, 0xffb7ee };
-        static readonly string[] FxTabsZh = { "分块", "装扮", "部件细调", "阵纹", "行动", "全屏" };
-        static readonly string[] FxTabsEn = { "Split", "Outfit", "Details", "Sigils", "Actions", "Screen" };
+        static readonly string[] ComboTitlesZh = { "星渊", "日蚀圣裁", "霜雷天罚", "冥海挽歌", "绯樱神祭", "月魄蝶梦", "烬狱龙骨", "天衡圣轮", "幽冥魂幡", "虹羽天演", "拉莱耶之梦", "万门之钥", "千面神使", "森之黑山羊", "盲目痴愚" };
+        static readonly string[] ComboTitlesEn = { "Astral", "Eclipse", "Tempest", "Undertow", "Rose Rite", "Luna", "Hellwyrm", "Chronos", "Wraith", "Prism", "R’lyeh", "The Key", "Masks", "Black Goat", "Nucleus" };
+        static readonly string[] FormsZh = { "星渊", "日蚀", "霜雷", "冥海", "绯樱", "月魄", "龙骨", "天衡", "魂幡", "虹羽", "拉莱耶", "万门", "千面", "黑森", "混沌" };
+        static readonly string[] FormsEn = { "Astral", "Solar", "Storm", "Tide", "Rose", "Luna", "Wyrm", "Chronos", "Wraith", "Plume", "R’lyeh", "Gate", "Masks", "Goat", "Nucleus" };
+        static readonly int[] ComboAccents = { 0x7ce5e0, 0xffc36d, 0x80dfff, 0x70ebc8, 0xffa4c9, 0xb7afff, 0xff8650, 0xffda95, 0x78ffcb, 0xffb7ee, 0x62e9c9, 0xc19bff, 0xffbf6b, 0xbddc85, 0xff7a5a };
+        static readonly string[] FxTabsZh = { "分块", "装扮", "细调", "阵纹", "行动", "全屏", "混搭", "觉醒", "神迹" };
+        static readonly string[] FxTabsEn = { "Split", "Outfit", "Details", "Sigils", "Actions", "Screen", "Mix", "Phases", "Omens" };
         static readonly string[] AstralTitlesZh = { "六翼", "光环", "神眼", "拖尾", "外环", "内环", "脚环", "移动", "攻击", "全屏" };
         static readonly string[] AstralTitlesEn = { "Wings", "Halo", "Eye", "Trail", "Outer", "Inner", "Floor", "Move", "Hit", "Veil" };
         static readonly string[] ParticleTitlesZh = { "墨滴", "焰烬", "雷弧", "霜雪", "星瓣", "残影" };
@@ -201,6 +201,7 @@ namespace StarColor
 
         void ApplyComboPreset(AstralForm form)
         {
+            state.HideArt=false;
             AstralPresets.Equip(state, form);
             fxSubTab = 1;
             fxCue = 0;
@@ -210,18 +211,19 @@ namespace StarColor
                      ComboTitlesEn[(int)form] + " equipped. Edit pieces in Details."));
         }
 
-        // The two small preview atlases contain outfit and sigil tiles. Inset UVs by
+        // The small preview atlases contain outfit and sigil tiles. Inset UVs by
         // half a texel so adjacent cells cannot bleed into a scaled-down button.
         bool ArtButton(Rect r, string name, int index, bool sigil, bool selected)
         {
             bool modern=index>=(sigil?4:5);
-            int cell=sigil ? (modern?index+1:index+5) : (modern?index-5:index);
+            bool myth=!sigil && index>=10;
+            int cell=myth?index-10:sigil ? (modern?index+1:index+5) : (modern?index-5:index);
             int n=modern?4:3;
             bool hot=Hover(r);
             Color accent=sigil?Accent:RGB(ComboAccents[index]);
             Box(r.x,r.y,r.width,r.height,7,selected?Focused:hot?Panel:Night);
             if(Event.current.type==EventType.Repaint) {
-                var art=AstralArt.Preview(modern);
+                var art=AstralArt.Preview(modern,myth);
                 var uv=new Rect((cell%n+.5f/112)/n, (n-1-cell/n+.5f/96)/n, (1-1f/112)/n, (1-1f/96)/n);
                 float w=Mathf.Min(r.width-4,(r.height-4)*112/96);
                 float h=w*96/112;
@@ -231,6 +233,7 @@ namespace StarColor
                 GUI.color=old;
             }
             Box(r.x,r.y,r.width,r.height,7,selected||hot?accent:Edge,selected?1.5f:1);
+            if(string.IsNullOrEmpty(name))return false;
             float y=r.center.y-12;
             Box(r.x+2,y+1,r.width-4,23,5,new Color(.02f,.025f,.08f,.53f));
             Text(r.x+1,y+1,r.width,24,name,13,Color.black,true,true);
@@ -248,8 +251,11 @@ namespace StarColor
                 ResetEditor(); Changed();
                 Notify(L("已重置分块和特效","Split and effects reset"));
             }
+            if(Button(95,454,75,40,state.HideArt?L("恢复","Show"):L("临时隐藏","Hide"),state.HideArt,true,13)){
+                state.HideArt=!state.HideArt;Apply();
+            }
             for(int i=0;i<ComboTitlesZh.Length;i++) {
-                var r=new Rect(14+81*(i/5),99+81*(i%5),75,76);
+                var r=new Rect(14+81*(i%2),99+50*(i/2),75,45);
                 if(ArtButton(r,(en?ComboTitlesEn:ComboTitlesZh)[i],i,false,fx.AuraMask!=0 && (int)fx.Form==i)) {
                     ApplyComboPreset((AstralForm)i);
                     return;
@@ -266,6 +272,7 @@ namespace StarColor
             for(int i=0;i<tabs.Length;i++) {
                 if(Choice(X,62,Width,tabs.Length,i,tabs[i],fxSubTab==i,true,true)) {
                     if(i!=2)fxCue=0;
+                    if(i!=7)phasePreview=false;
                     fxSubTab=i; ResetEditor();
                 }
             }
@@ -294,6 +301,18 @@ namespace StarColor
                 case 4:
                     DrawActionTab(fx);
                     tip=L("移动按距离洒落粒子，普攻和丝技触发爆发，重击增强。","Movement emits by distance. Attacks and Silk Skills emit bursts. Heavy hits amplify them.");
+                    break;
+                case 6:
+                    DrawMix(fx);
+                    tip=L("独立部件优先于觉醒形态，随套装可恢复联动。","An independent piece overrides phases. Choose Follow to relink.");
+                    break;
+                case 7:
+                    DrawPhases(fx);
+                    tip=L("靠右的状态优先。预览不触发战斗事件。","Rightmost match wins. Preview does not trigger combat.");
+                    break;
+                case 8:
+                    DrawOmens(fx);
+                    tip=L("神迹可叠加。性能档保存在本机。","Omens stack. Quality stays on this device.");
                     break;
                 default:
                     DrawScreenTab(fx);
@@ -414,22 +433,22 @@ namespace StarColor
         {
             var forms=en?FormsEn:FormsZh;
             var emitters=en?ParticleTitlesEn:ParticleTitlesZh;
-            for(int row=0;row<5;row++) {
-                int y=106+row*52;
-                string label=row==0?L("星渊","Astral"):row==1?L("万象","Celestial"):row==2?L("部件","Pieces"):
-                    row==3?L("扩展","Extras"):L("粒子","Particles");
-                Text(X,y,69,36,label,13,Muted);
-                int cols=row==4?6:5;
+            for(int row=0;row<6;row++) {
+                int y=105+row*43;
+                string label=row==0?L("星渊","Astral"):row==1?L("万象","Celestial"):row==2?L("旧神","Myth"):
+                    row==3?L("部件","Pieces"):row==4?L("扩展","Extras"):L("粒子","Particles");
+                Text(X,y,68,35,label,13,Muted);
+                int cols=row==5?6:5;
                 for(int col=0;col<cols;col++) {
-                    int i=(row%2)*5+col;
-                    int bit=row==4?1<<col:FxConfig.Pieces[i];
-                    bool on=row<2?(int)fx.Form==i:(fx.AuraMask&bit)!=0;
-                    string title=row<2?forms[i]:row==4?emitters[col]:PieceName(i);
+                    int i=(row<3?row:row-3)*5+col;
+                    int bit=row<3?0:row==5?1<<col:FxConfig.Pieces[i];
+                    bool on=row<3?(int)fx.Form==i:(fx.AuraMask&bit)!=0;
+                    string title=row<3?forms[i]:row==5?emitters[col]:PieceName(i);
                     float step=(Width-62f)/cols;
-                    if(!Button(X+68+col*step,y,step-6,36,title,on,true,13))continue;
-                    if(row<2) { fx.Form=(AstralForm)i; Changed(); }
+                    if(!Button(X+68+col*step,y,step-6,35,title,on,true,13))continue;
+                    if(row<3) { fx.Form=(AstralForm)i; Changed(); }
                     else {
-                        if(row!=4)fxPiece=i;
+                        if(row!=5)fxPiece=i;
                         TogglePiece(fx,bit);
                     }
                 }

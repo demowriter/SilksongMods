@@ -11,8 +11,8 @@ namespace StarColor
             Stroke=new Color32(50,57,82,255), Accent=new Color32(124,229,224,255),
             Focused=new Color32(57,51,96,255), Ink=new Color32(236,242,250,255),
             Muted=new Color32(159,179,204,255), Warm=new Color32(255,201,129,255);
-        static readonly string[] Tabs={"组件细调","配置开关","我的方案","纹章绑定","分块特效"};
-        static readonly string[] EnglishTabs={"Editor","Options","Profiles","Crests","Split/FX"};
+        static readonly string[] Tabs={"组件细调","配置开关","我的方案","自动绑定","分块特效"};
+        static readonly string[] EnglishTabs={"Editor","Options","Profiles","Bindings","Split/FX"};
         bool pickingMove;
         static readonly string[] Groups={"星空","焰光","清辉"};
         static readonly int[] Cards={0,3,5,11,1,2,7,9,4,6,8,10};
@@ -274,10 +274,16 @@ namespace StarColor
             int start=tab==0?X:20;
             Fill(start,509,Right-start,1,Stroke);
             string error=FlowRenderer.Failed?L("着色器载入失败，已恢复原色","Shader unavailable. Original colors restored."):Warning();
-            Text(start,513,Right-start,26,error??(Time.unscaledTime<noticeUntil?notice:null)??note,13,error==null?Muted:Warm);
+            bool edit=tab==0 || tab==1 || tab==4;
+            if(edit){
+                for(int i=0;i<2;i++)if(Button(605+63*i,512,60,27,i==0?L("撤销","Undo"):L("重做","Redo"),false,i==0?history.CanUndo:history.CanRedo,13)){
+                    history.Step(state,i==0);ResetEditor();dirty=true;Apply();
+                }
+            }
+            Text(start,513,(edit?599:Right)-start,26,error??(Time.unscaledTime<noticeUntil?notice:null)??note,13,error==null?Muted:Warm);
         }
         void SwitchTab(int next){
-            fxCue=0;
+            fxCue=0;phasePreview=false;isSkin=false;editName=null;
             if(next!=4)AstralArt.ClosePreview();
             tab=next;pickingMove=false;pending=null;notice=null;crestKey=null;ResetEditor();Apply();
         }
@@ -327,7 +333,10 @@ namespace StarColor
                 GUI.BeginGroup(new Rect(corner.x,corner.y,W,H));
                 try{DrawWindow();}
                 finally{GUI.EndGroup();}
-                if(Event.current.rawType==EventType.MouseUp)drag=0;
+                if(Event.current.rawType==EventType.MouseUp){
+                    if(pendingDrag){history.Record(state);pendingDrag=false;}
+                    drag=0;
+                }
             }catch(ExitGUIException){throw;}
             catch(Exception ex){Logger.LogError(ex);Show(false);}
             finally{GUI.matrix=matrix;GUI.depth=oldDepth;GUI.color=oldColor;}

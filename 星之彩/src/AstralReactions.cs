@@ -26,10 +26,10 @@ namespace StarColor
             travel=hit=slash=rush=recovery=0;
         }
 
-        void Emit(AstralPose p, FxConfig fx, bool attack, bool fast, float dx, float dy)
+        void Emit(AstralPose p, FxConfig fx, bool attack, bool fast, float dx, float dy,float amount=1,bool hitPoint=false)
         {
             int style=attack ? fx.Strike : fx.Steps;
-            float power=fx.AuraIntensity*.01f;
+            float power=fx.AuraIntensity*.01f*amount;
             int n=attack ? Min(17,Max(3,(int)((p.Heavy?13:8)*power))) : 1;
             float scale=fx.AuraScale*.01f;
             float direction=attack ? (p.Right?1:-1) : (p.Vx<0?-1:1);
@@ -47,8 +47,8 @@ namespace StarColor
                 ref var s=ref pool[index];
                 s=new Speck {
                     Source=attack ? FxConfig.AuraStrike : FxConfig.AuraSteps, Cell=cell,
-                    X=p.X+(attack ? .56f*direction : dx-.15f*direction),
-                    Y=p.Y+(attack ? .21f : dy+(p.Air ? .15f : p.Foot)+(ripple?0:.08f+.24f*u)),
+                    X=hitPoint?p.TargetX:p.X+(attack ? .56f*direction : dx-.15f*direction),
+                    Y=hitPoint?p.TargetY:p.Y+(attack ? .21f : dy+(p.Air ? .15f : p.Foot)+(ripple?0:.08f+.24f*u)),
                     Dx=attack ? direction*speed*(float)Cos(angle) : ripple?0:-direction*(fast?2.9f:1.3f)*v,
                     Dy=attack ? speed*(float)Sin(angle) : ripple ? 0 : .73f+u*(fast?2.5f:1.37f),
                     Life=(style==3?.14f:style==1?.63f:.39f)+.18f*u,
@@ -60,17 +60,17 @@ namespace StarColor
             }
         }
 
-        internal void Step(AstralPose p, FxConfig fx, float dt)
+        internal void Step(AstralPose p, FxConfig fx, float dt,Divinity aura=null)
         {
             int mask=fx.AuraMask & FxConfig.Reactions;
-            if (!fx.ScreenEnabled) mask &= ~FxConfig.AuraScreen;
+            if (!fx.Border) mask &= ~FxConfig.AuraScreen;
             if (mask==0) { if (lastMask!=0) Clear(); return; }
             float dx=p.X-lastX,dy=p.Y-lastY;
             if ((lastMask!=0 && (Abs(dx)>6 || Abs(dy)>6)) || dt<0 || dt>.1f) { Clear();dt=0; }
             if (lastMask==0 || dt==0) dx=dy=0;
             lastX=p.X;lastY=p.Y;
             // A held input that crosses a scene boundary is not a new attack.
-            bool strike=p.Heavy || (lastMask!=0 && ((p.Strike && !attacking) || (p.Skill && !casting)));
+            bool strike=p.Heavy || p.Custom || (lastMask!=0 && ((p.Strike && !attacking) || (p.Skill && !casting)));
             attacking=p.Strike;casting=p.Skill;
             bool fast=p.Dash || p.Sprint || Abs(p.Vx)>11;
             if ((lastMask & mask & FxConfig.AuraSteps)==0) travel=0;
@@ -79,11 +79,16 @@ namespace StarColor
             // A held editor pose is a preview, never a stream of real attack events.
             recovery=Max(0,recovery-dt);
             if (p.Preview!=0 || (recovery>0 && !p.Heavy)) strike=false;
-            if (strike) recovery=.065f; // A single attack may set both attacking and casting on adjacent frames.
-            if (strike && (mask & FxConfig.AuraStrike)!=0) Emit(p,fx,true,fast,0,0);
-            if ((mask & FxConfig.AuraSteps)!=0 && p.Preview==0 && (fast || !p.Air) && Abs(dx)>.0001f) {
+            if (strike) recovery=.065f; // An original slash and its custom follow-up can arrive on adjacent frames.
+            float density=aura?.Density??1;
+            bool contact=fx.Design.Has(2) && p.Contact && p.Preview==0;
+            if ((mask & FxConfig.AuraStrike)!=0 && density>.02f){
+                if(contact)Emit(p,fx,true,fast,0,0,density*(p.Kill?1.6f:1.14f),true);
+                else if(strike)Emit(p,fx,true,fast,0,0,density*(fx.Design.Has(2)?.36f:1));
+            }
+            if (density>.02f && (mask & FxConfig.AuraSteps)!=0 && p.Preview==0 && (fast || !p.Air) && Abs(dx)>.0001f) {
                 float distance=(float)Sqrt(dx*dx+dy*dy);
-                float stride=(fx.Steps==4?.98f:fast?.30f:.56f)/Max(.45f,fx.AuraIntensity*.01f);
+                float stride=(fx.Steps==4?.98f:fast?.30f:.56f)/Max(.23f,density*fx.AuraIntensity*.01f);
                 travel+=distance;
                 for (int i=0;i<5 && travel>=stride;i++) {
                     travel-=stride;
@@ -119,6 +124,7 @@ namespace StarColor
             if (slash>0 && fx.StrikeScreen!=0) { mode=fx.StrikeScreen;amp=slash; }
             if (hit>0 && fx.HurtScreen!=0) { mode=fx.HurtScreen;amp=hit; }
             if (p.Preview==2) { mode=fx.StrikeScreen;amp=1; }
+            if(aura!=null && aura.Screen>=0 && hit==0){mode=aura.Screen;amp=Max(amp,.42f);}
             if (mode==0 || amp<=0) return;
             ScreenMode=mode;
             // Tag the screen pass with the last palette row. These positions are clip space.

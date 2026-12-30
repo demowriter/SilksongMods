@@ -7,7 +7,7 @@ namespace StarColor
     internal sealed class AstralParticles
     {
         internal delegate float? Floor(float x0, float y0, float x1, float y1);
-        const int Limit = 96;
+        const int Limit = 64;
         struct Seed
         {
             internal int Kind;
@@ -58,7 +58,7 @@ namespace StarColor
                     break;
             }
             // Retain the original body emitters when a wing is toggled off.
-            if (motion != null && motion.Wings.Count != 0 && fx.Form != AstralForm.Astral &&
+            if (motion != null && motion.Wings.Count != 0 && fx.Design.Visible(side>0?1:0) && fx.Form != AstralForm.Astral &&
                 (fx.Form == AstralForm.Eclipse && kind == FxConfig.AuraFlame ||
                  fx.Form == AstralForm.Tempest && (kind == FxConfig.AuraLightning || kind == FxConfig.AuraFrost) ||
                  fx.Form == AstralForm.Tide && kind == FxConfig.AuraDrip ||
@@ -82,7 +82,7 @@ namespace StarColor
             lastX = p.X; lastY = p.Y;
             if (dt < 0 || dt > .1f) return;
             float scale = fx.AuraScale * .01f;
-            float rate = fx.AuraIntensity * .01f * (1 + .78f * energy);
+            float rate = fx.AuraIntensity * .01f * (1 + .78f * energy) * (motion?.Divine.Density??1);
             for (int i = 0; i < Rate.Length; i++) {
                 int kind = 1 << i;
                 if ((fx.AuraMask & kind) == 0) { emit[i] = 0; continue; }

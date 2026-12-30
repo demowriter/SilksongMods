@@ -91,7 +91,7 @@ namespace StarColor
         static readonly Color32[] attachmentStops=new Color32[16*(1+FxConfig.Pieces.Length)];
         static Texture2D attachmentRamp;
         static void UpdateAttachments(FxConfig fx){
-            if(fx==null || fx.AuraMask==0){
+            if(fx==null || !fx.HasArt){
                 if(attachmentRamp)Object.Destroy(attachmentRamp);
                 attachmentRamp=null;
                 return;
@@ -128,6 +128,8 @@ namespace StarColor
         static readonly int[] ramp={0,4,1,2,5,3,0};
         static bool lowSpec,failed,watching,live,keepBody,crest;
         static Palette config;
+        static FxConfig activeFx;
+        internal static int Revision {get;private set;}
         static bool preview;
         static int[] applied;
         static HeroController observed;
@@ -179,7 +181,7 @@ namespace StarColor
                 PackSigned(poseLean,0.95f),
                 PackSigned(poseCurve,1.0f));
         }
-        static bool WatchVeil => config?.Fx != null && config.Fx.ScreenEnabled && config.Fx.HurtScreen!=0;
+        static bool WatchVeil => activeFx!=null && (activeFx.Design.Has(3) || activeFx.ScreenEnabled && activeFx.HurtScreen!=0);
         static void Damaged(){
             if(!live)return;
             if((scope&Palette.Pulse)!=0)hitAt=Time.time;
@@ -251,14 +253,15 @@ namespace StarColor
 
         internal static bool Failed=>failed;
         internal static void ConfigureSkin(Palette palette,bool edit){
-            config=palette;
+            config=palette;activeFx=palette?.Fx;
             preview=edit;
             applied=null;
             if(live)Tick();
         }
         static void Apply(int[] values){
             overrides=values.Length>Header?values[Header]&PartMask:0;
-            var fx=config?.Fx;
+            var fx=activeFx;
+            Revision++;
             for(int part=0;part<=Parts;part++){
                 int offset=part==0?0:Header+1+(part-1)*Fields;
                 if(part!=0 && (overrides & (1<<(part-1)))==0){
@@ -268,7 +271,7 @@ namespace StarColor
                 if(swatches[part]==null)swatches[part]=new Swatch();
                 swatches[part].Upload(values,offset,part,fx);
             }
-            UpdateAttachments(fx);
+            UpdateAttachments(config.HideArt?null:fx);
             applied=values;
         }
         internal static byte[] Resource(string name){
@@ -325,7 +328,12 @@ namespace StarColor
             string id=PlayerData.HasInstance?PlayerData.instance.CurrentCrestID:null;
             crest=CrestHooks.Ready && Palette.IsAbyss(id);
             var hero=HeroController.UnsafeInstance;
-            int[] values=config.Resolve(id,CrestHooks.Ready,preview);
+            if(config.Links.Count!=0)SkinLinks.Refresh(hero);
+            string binding=config.ActiveBinding(id,CrestHooks.Ready,SkinLinks.Bound(config),preview);
+            int[] values=config.Linked(binding)??config.Common;
+            var fx=config.LinkedEffects(binding)??config.Fx;
+            if(fx!=activeFx){activeFx=fx;applied=null;}
+            fx.Design.Quality=config.Quality;
             if(values==null || values[0]==Original || !hero){
                 if(live)Stop();
                 return;
@@ -336,19 +344,19 @@ namespace StarColor
             keepBody=crest && id=="VoidCrest" && CrestHooks.Appearance=="Original";
             lowSpec=crest && CrestHooks.LowSpec;
             Status(hero);
-            if(config?.Fx!=null && config.Fx.SplitMode!=FxConfig.SplitOff)
+            if(fx!=null && fx.SplitMode!=FxConfig.SplitOff)
                 UpdateHeroPose(hero);
             if(applied!=values)try{
                 Apply(values);
                 if(!live)Start();
                 IconChanged?.Invoke();
             }catch(Exception e){Fail(e);}
-            if(live && config?.Fx!=null){
-                if(config.Fx.SplitMode!=FxConfig.SplitOff){
+            if(live && fx!=null){
+                if(fx.SplitMode!=FxConfig.SplitOff){
                     For(HeroPart)?.UpdatePose(posePacked);
-                    if(config.Fx.SplitApplyMoves)For(MovePart)?.UpdatePose(posePacked);
+                    if(fx.SplitApplyMoves)For(MovePart)?.UpdatePose(posePacked);
                 }
-                AuraEffects.Sync(hero,config.Fx,attachmentRamp,ribbon,effects);
+                AuraEffects.Sync(hero,config.HideArt?null:fx,attachmentRamp,ribbon,effects);
             }
         }
         internal static void Suspend(){if(live)Stop();}

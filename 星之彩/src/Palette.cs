@@ -9,7 +9,7 @@ namespace StarColor
     // First twelve fields form a swatch, followed by HUD and move flags.
     // Optional parts use fixed offsets. The eye slot doubles as an opt-in
     // outline only on the move swatch, so black is a valid outline colour.
-    internal sealed class Palette
+    internal sealed partial class Palette
     {
         internal const int Parts=21, PartMask=(1<<Parts)-1, Fields=12, Header=13, Original=3, Outline=1<<24;
         internal const int Basic=8, Dash=9, Charge=10, Up=11, Down=12, Claw=13, Bind=14, Arts=15,
@@ -53,7 +53,6 @@ namespace StarColor
 
         internal static readonly int[] Off=new int[Header]{Original,0,0,0,0,0,100,100,0,0,0,0,0};
         internal readonly int[][] Cards=new int[Presets.Length][];
-        internal readonly int[][] Slots=new int[4][];
         internal int Index, CrestSlot, Language;
         internal FxConfig Fx=new FxConfig();
         internal const string Abyss="VoidCrest";
@@ -73,20 +72,21 @@ namespace StarColor
             if(!Enabled || editing || (IsAbyss(key) && !hasAbyss))return Common;
             return Linked(key)??Current;
         }
-        internal void Link(string key,int[] values){
+        internal void Link(string key,int[] values,FxConfig effects=null){
             key=CrestKey(key);
             if(!ValidKey(key))throw new ArgumentException("Invalid crest");
             if(key==Abyss)CrestSlot=0;
-            if(values==null)Links.Remove(key);
+            if(values==null){Links.Remove(key);Outfits.Remove(key);}
             else{
                 if(!Links.ContainsKey(key) && Links.Count>=128)throw new InvalidOperationException("Crest limit");
                 Links[key]=(int[])values.Clone();
+                if(effects==null || values[0]==Original)Outfits.Remove(key);else Outfits[key]=effects.Clone();
             }
         }
         internal bool Enabled;
         internal int[] Current=>Cards[Index];
         internal int[] Common=>Enabled?Current:Off;
-        internal int[] Crest=>!Enabled || CrestSlot==0?null:CrestSlot==5?Off:Slots[CrestSlot-1];
+        internal int[] Crest=>!Enabled || CrestSlot==0?null:CrestSlot==5?Off:Slots[CrestSlot-1]?.Colors;
 
         internal Palette(){
             for(int i=0;i<Cards.Length;i++) Cards[i]=(int[])Presets[i].Clone();
@@ -137,8 +137,6 @@ namespace StarColor
                 if((Current[Header]&PartMask)==0)Array.Resize(ref Cards[Index],Header);
             }
         }
-        internal void SaveSlot(int slot)=>Slots[slot]=(int[])Current.Clone();
-        internal void LoadSlot(int slot)=>Load(Slots[slot]);
         internal void Load(int[] source){
             if(source==null || source[0]==Original)return;
             Index=CardFor(source[0]);
@@ -179,15 +177,16 @@ namespace StarColor
             var b=new StringBuilder("StarColor 2\n");
             b.AppendLine($"{Index},{(Enabled?1:0)},{CrestSlot},{Language}");
             foreach(var v in Cards)b.AppendLine(Encode(v));
-            foreach(var v in Slots)b.AppendLine(Encode(v));
+            for(int i=0;i<4;i++)b.AppendLine(Encode(Slots[i]?.Colors));
             foreach(var pair in Links)b.AppendLine(pair.Key+"\t"+(pair.Value[0]==Original?"off":Encode(pair.Value)));
+            WriteLooks(b);
             b.AppendLine(Fx.Serialize());
             return b.ToString();
         }
         internal static Palette Read(string path){
             var result=new Palette();
             if(!File.Exists(path))return result;
-            if(new FileInfo(path).Length>640000)throw new InvalidDataException("Palette file too large");
+            if(new FileInfo(path).Length>32*1024*1024)throw new InvalidDataException("Palette file too large");
             var rawLines=File.ReadAllLines(path);
             int lineCount=rawLines.Length;
             if(lineCount>0 && rawLines[lineCount-1].StartsWith("#FX:",StringComparison.Ordinal)){
@@ -197,7 +196,7 @@ namespace StarColor
             var lines=lineCount==rawLines.Length?rawLines:new ArraySegment<string>(rawLines,0,lineCount).ToArray();
             int n=2+Presets.Length+4;
             bool legacy=lines.Length==n && lines[0]=="StarColor 1";
-            if(!legacy && (lines.Length<n || lines.Length>n+128 || lines[0]!="StarColor 2"))throw new InvalidDataException("Unknown palette format");
+            if(!legacy && (lines.Length<n || lines[0]!="StarColor 2"))throw new InvalidDataException("Unknown palette format");
             var flags=lines[1].Split(',');
             if(flags.Length!=(legacy?3:4) || (!legacy && (!int.TryParse(flags[3],out result.Language) || (uint)result.Language>2)) || !int.TryParse(flags[0],out result.Index) || (uint)result.Index>=Presets.Length ||
                !int.TryParse(flags[2],out result.CrestSlot) || (uint)result.CrestSlot>5 ||
@@ -210,13 +209,17 @@ namespace StarColor
             }
             for(int i=0;i<4;i++){
                 string line=lines[2+Presets.Length+i];
-                if(line!="-")result.Slots[i]=Parse(line)??throw new InvalidDataException("Invalid slot "+i);
+                if(line!="-")result.Slots[i]=new Look(Parse(line)??throw new InvalidDataException("Invalid slot "+i),null);
             }
             for(int i=n;i<lines.Length;i++){
                 var pair=lines[i].Split('\t');
+                if((pair.Length>2 && (pair[0]=="@slot" || pair[0]=="@outfit")) || (pair[0]=="@quality" && pair.Length==2 && pair[1].Length==1)){
+                    result.ReadExtra(pair);continue;
+                }
                 if(pair.Length!=2 || !ValidKey(pair[0]) || result.Links.ContainsKey(CrestKey(pair[0])))throw new InvalidDataException("Invalid crest binding");
                 result.Link(pair[0],pair[1]=="off"?Off:Parse(pair[1])??throw new InvalidDataException("Invalid crest palette"));
             }
+            result.Fx.Design.Quality=result.Quality;
             return result;
         }
         // A share contains one palette only. Never accept paths, script data, or the user's other settings.
@@ -234,7 +237,9 @@ namespace StarColor
         }
         internal void Save(string path){
             string temp=path+".tmp";
-            File.WriteAllText(temp,Serialize(),new UTF8Encoding(false));
+            string data=Serialize();
+            if(Encoding.UTF8.GetByteCount(data)>32*1024*1024)throw new InvalidDataException("Palette file too large");
+            File.WriteAllText(temp,data,new UTF8Encoding(false));
             if(File.Exists(path))File.Replace(temp,path,path+".bak");
             else File.Move(temp,path);
         }

@@ -17,6 +17,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src\*.cs"/>
+    <!-- Shared encounter IDs are compiled in. The separate health-bar plugin is optional. -->
+    <Compile Include="..\血条\src\BossNames.cs" Link="Shared\BossNames.cs" />
     <EmbeddedResource Include="assets\starcolor.bundle" LogicalName="starcolor.bundle"/>
     <EmbeddedResource Include="assets\astral.bundle" LogicalName="astral.bundle"/>
     <EmbeddedResource Include="assets\astral\*.png" LogicalName="astral.%(Filename)%(Extension)"/>

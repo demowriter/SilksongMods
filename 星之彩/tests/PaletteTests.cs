@@ -10,6 +10,39 @@ static class PaletteTests
         if(!valid)throw new Exception(message);
         checks++;
     }
+    static void TestLooks(string path){
+        var p=new Palette{Quality=3};
+        var h=new LookHistory();h.Start(p);
+        for(int i=0;i<15;i++){
+            AstralPresets.Equip(p,(AstralForm)i);h.Record(p);
+            int k=p.AddSlot(new Look(p.Current,p.Fx,"外观 "+i));
+            Require(k==i && p.Slots[k].Effects.Form==(AstralForm)i,"dynamic look "+i);
+            var code=Palette.ShareLook(p.Current,p.Fx);
+            Require(Palette.ImportLook(code,out var v,out var fx) && fx.Design.Quality==0 &&
+                fx.Serialize()==p.Fx.Serialize() && v.SequenceEqual(p.Current),"full look "+i);
+        }
+        p.Slots[11].Favorite=true;
+        p.Link("skin/Test",p.Current,p.Fx);p.LoadSlot(11);p.Link("Hunter",p.Current,p.Fx);
+        p.Fx.Design.V[101]=1;
+        Require(p.LinkedEffects("Hunter").Design.V[101]==-1 && p.Slots[11].Effects.Design.V[101]==-1,"snapshot isolation");
+        Require(p.ActiveBinding("Hunter",false,"skin/Test",false)=="Hunter" && p.ActiveBinding("Witch",false,"skin/Test",false)=="skin/Test" &&
+            p.ActiveBinding("Hunter",false,"skin/Test",true)==null,"crest, skin, editing priority");
+        p.MoveSlot(11,4);p.DeleteSlot(1);p.Save(path);var disk=Palette.Read(path);
+        Require(disk.Serialize()==p.Serialize() && disk.Slots[3].Name=="外观 11" && disk.Slots[3].Favorite && disk.Quality==3,"paging and ordering");
+        Require(disk.LinkedEffects("Hunter").Form==AstralForm.Gate && disk.LinkedEffects("skin/Test").Form==AstralForm.Nucleus,"binding art persistence");
+        Require(Palette.ImportLook(Palette.Share(p.Current),out _,out var legacy) && legacy==null,"old code preserves FX");
+        string good=Palette.ShareLook(p.Current,p.Fx);
+        foreach(string bad in new[]{good+"#",good.Substring(0,good.IndexOf('.')+1),new string('X',Palette.CodeLimit+1),"StarColor-3:AA.AA"})
+            Require(!Palette.ImportLook(bad,out _,out _),"invalid full code");
+        h.Step(p,true);Require(p.Fx.Form==AstralForm.Forest && p.Quality==3 && p.Slots.Count==14,"undo excludes library and quality");
+        h.Step(p,false);Require(p.Fx.Form==AstralForm.Nucleus,"redo");
+        for(int i=0;i<30;i++){p.Fx.Design.V[195]=i%8;h.Record(p);}
+        int steps=0;while(h.CanUndo){h.Step(p,true);steps++;}
+        Require(steps==24,"history bound");h.Record(p);Require(!h.CanRedo,"redo invalidation");
+        var current=p.Fx.Serialize().Split(',');
+        Require(FxConfig.Parse(string.Join(",",current.Take(196))).AuraMask==0,"partial extension rejected");
+        current[195]="9";Require(FxConfig.Parse(string.Join(",",current)).AuraMask==0,"bad wing");
+    }
     static void Main(){
         AstralTests.Run();
         var s=new Palette();
@@ -41,7 +74,7 @@ static class PaletteTests
         }
         for(int i=0;i<4;i++){
             s.CrestSlot=i+1;
-            Require(s.Crest.SequenceEqual(s.Slots[i]),"equip crest");
+            Require(s.Crest.SequenceEqual(s.Slots[i].Colors),"equip crest");
             s.LoadSlot(i);
             int main=s.Current[2];
             s.Write(0,2,0x010101);
@@ -140,6 +173,7 @@ static class PaletteTests
             Require(full.Fx.Serialize()==p.Fx.Serialize() && full.Current.SequenceEqual(p.Current),"extended FX on disk");
             Require(full.Linked("Hunter").SequenceEqual(p.Linked("Hunter")),"crest snapshot after outfit change");
             Require(Palette.Read(path+".bak").Fx.Serialize()==reloaded.Fx.Serialize(),"previous outfit backed up");
+            TestLooks(path);
             File.WriteAllText(path,"corrupt");
             bool rejected=false;
             try{Palette.Read(path);}catch(InvalidDataException){rejected=true;}

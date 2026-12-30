@@ -5,6 +5,8 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\src\Divinity.cs" Link="Divinity.cs" />
+    <Compile Include="..\src\Looks.cs" Link="Looks.cs" />
     <Compile Include="..\src\Palette.cs" Link="Palette.cs" />
     <Compile Include="..\src\FxConfig.cs" Link="FxConfig.cs" />
     <Compile Include="..\src\AstralPresets.cs" Link="AstralPresets.cs" />

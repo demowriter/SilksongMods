@@ -1,6 +1,6 @@
 {
   "name": "StarColor",
-  "description": "Press F9 to recolor skins, HUD and attacks. Mix 10 outfits, 13 layered sigils, movement and combat particles, and reactive screen effects. Share palettes and link them to crests. English / 中文.",
+  "description": "Press F9 to recolor skins, HUD and attacks. Mix 15 outfits and 10 omens, customize six combat phases, and share full looks between Android and PC. Bind looks to crests and skins. English / 中文.",
   "website_url": "https://github.com/demowriter/SilksongMods/tree/main/%E6%98%9F%E4%B9%8B%E5%BD%A9",
   "dependencies": [
     "silksong_modding-BepInExPack_Silksong-1.0.3"

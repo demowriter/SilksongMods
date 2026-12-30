@@ -1,3 +1,11 @@
+## 1.4.0
+
+- Added five myth-inspired outfits, ten stackable omens, six configurable combat states and a phase preview.
+- Mix wing, crown and eye artwork across all 15 outfits. Tune their placement, depth and response. Each wing has its own span and tint.
+- Save, duplicate, name, favorite and reorder full looks. Share colors and effects with Android using StarColor-3. Earlier color codes still work.
+- Bind full looks to crests or skins, undo and redo editor changes, and tune brightness and visibility during combat.
+- Native damage and death notifications drive hit cues without modifying combat. Adaptive quality is stored per device.
+
 ## 1.3.0
 
 - Added five outfits with their own artwork and motion. Luna, Hellwyrm, Chronos, Wraith and Prism join the original five in a two-column picker.

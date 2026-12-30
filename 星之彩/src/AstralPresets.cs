@@ -5,7 +5,7 @@ namespace StarColor
     internal static class AstralPresets
     {
         // Resolve stable palette IDs once. The editor draws every card on every repaint.
-        static readonly int[] Cards = System.Array.ConvertAll(new[] { 5, 9, 6, 8, 10, 0, 4, 9, 8, 13 }, Palette.CardFor);
+        static readonly int[] Cards = System.Array.ConvertAll(new[] { 5, 9, 6, 8, 10, 0, 4, 9, 8, 13, 8, 6, 9, 10, 4 }, Palette.CardFor);
         internal static int Card(int index) => Cards[index];
 
         internal static void Equip(Palette state, AstralForm form)
@@ -147,6 +147,66 @@ namespace StarColor
                     Paint(FxConfig.SigilRow, 3, 64, 76, 0x141134, 0x295eaa, 0x4af9e5, 0xffe9ab);
                     Paint(FxConfig.InnerRow, 6, 75, 102, 0x261342, 0xba367e, 0xff94c0, 0xfff3c8);
                     Paint(FxConfig.GroundRow, 3, 94, 94, 0x200845, 0x693cc7, 0x62ebe8, 0xffe790);
+                    break;
+                case AstralForm.Rlyeh:
+                    Outfit(8,80,-2,19,48,6,8,113,52,1,92,94);
+                    Stage(12,61,53,8,102,4,4,1,2,4,5,47);
+                    Paint(1,5,89,104,0x02112a,0x057f84,0x56f6bd,0xd7fffe);
+                    Paint(2,6,59,91,0x02112a,0x057f84,0xeabd76,0xd7fffe);
+                    Paint(3,4,132,124,0x02112a,0xeabd76,0xd7fffe,0xffffff);
+                    Paint(4,5,117,92,0x02112a,0x057f84,0x56f6bd,0xd7fffe);
+                    Paint(5,7,47,69,0x02112a,0x057f84,0x56f6bd,0xd7fffe);
+                    Paint(6,3,72,76,0x02112a,0x057f84,0xeabd76,0xd7fffe);
+                    Paint(7,5,62,85,0x02112a,0x057f84,0x56f6bd,0xd7fffe);
+                    fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=81; fx.Design.V[AstralDesign.Ceiling]=90;
+                    break;
+                case AstralForm.Gate:
+                    Outfit(3,127,-1,19,48,4,10,121,52,8,92,94);
+                    Stage(6,61,53,10,102,0,0,1,1,4,5,47);
+                    Paint(1,3,89,104,0x190935,0x7158d3,0xebb2ff,0xeaffff);
+                    Paint(2,6,59,91,0x190935,0x7158d3,0x7ee7ff,0xeaffff);
+                    Paint(3,4,132,124,0x190935,0x7ee7ff,0xeaffff,0xffffff);
+                    Paint(4,3,117,92,0x190935,0x7158d3,0xebb2ff,0xeaffff);
+                    Paint(5,7,47,69,0x190935,0x7158d3,0xebb2ff,0xeaffff);
+                    Paint(6,3,72,76,0x190935,0x7158d3,0x7ee7ff,0xeaffff);
+                    Paint(7,3,62,85,0x190935,0x7158d3,0xebb2ff,0xeaffff);
+                    fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=514; fx.Design.V[AstralDesign.Ceiling]=90;
+                    break;
+                case AstralForm.Chaos:
+                    Outfit(1,90,0,19,48,5,6,103,52,2,92,94);
+                    Stage(10,61,53,6,102,2,0,1,4,4,5,47);
+                    Paint(1,6,89,104,0x180b26,0xa14617,0xffcc61,0xffffda);
+                    Paint(2,6,59,91,0x180b26,0xa14617,0xf4304a,0xffffda);
+                    Paint(3,4,132,124,0x180b26,0xf4304a,0xffffda,0xffffff);
+                    Paint(4,6,117,92,0x180b26,0xa14617,0xffcc61,0xffffda);
+                    Paint(5,7,47,69,0x180b26,0xa14617,0xffcc61,0xffffda);
+                    Paint(6,3,72,76,0x180b26,0xa14617,0xf4304a,0xffffda);
+                    Paint(7,6,62,85,0x180b26,0xa14617,0xffcc61,0xffffda);
+                    fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=37; fx.Design.V[AstralDesign.Ceiling]=90;
+                    break;
+                case AstralForm.Forest:
+                    Outfit(8,37,1,19,48,6,12,114,52,16,92,94);
+                    Stage(11,61,53,12,102,1,4,1,2,4,5,47);
+                    Paint(1,5,89,104,0x120d1f,0x416243,0xcace89,0xffefcc);
+                    Paint(2,6,59,91,0x120d1f,0x416243,0xfc245a,0xffefcc);
+                    Paint(3,4,132,124,0x120d1f,0xfc245a,0xffefcc,0xffffff);
+                    Paint(4,5,117,92,0x120d1f,0x416243,0xcace89,0xffefcc);
+                    Paint(5,7,47,69,0x120d1f,0x416243,0xcace89,0xffefcc);
+                    Paint(6,3,72,76,0x120d1f,0x416243,0xfc245a,0xffefcc);
+                    Paint(7,5,62,85,0x120d1f,0x416243,0xcace89,0xffefcc);
+                    fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=152; fx.Design.V[AstralDesign.Ceiling]=90;
+                    break;
+                case AstralForm.Nucleus:
+                    Outfit(3,163,2,19,48,2,7,124,52,34,92,94);
+                    Stage(12,61,53,7,102,2,3,1,3,4,5,47);
+                    Paint(1,1,89,104,0x240422,0xb61229,0xff763b,0xfff8be);
+                    Paint(2,6,59,91,0x240422,0xb61229,0xffc133,0xfff8be);
+                    Paint(3,4,132,124,0x240422,0xffc133,0xfff8be,0xffffff);
+                    Paint(4,1,117,92,0x240422,0xb61229,0xff763b,0xfff8be);
+                    Paint(5,7,47,69,0x240422,0xb61229,0xff763b,0xfff8be);
+                    Paint(6,3,72,76,0x240422,0xb61229,0xffc133,0xfff8be);
+                    Paint(7,1,62,85,0x240422,0xb61229,0xff763b,0xfff8be);
+                    fx.Design.V[AstralDesign.Flags]=63; fx.Design.V[AstralDesign.Signs]=260; fx.Design.V[AstralDesign.Ceiling]=90;
                     break;
                 default:
                     fx.Form = AstralForm.Astral;

@@ -21,8 +21,47 @@ static class AstralTests
         for(int i=0;i<n;i++) Check(layer.Indices[i]>=0 && layer.Indices[i]<layer.Count, "index");
     }
 
+    static void Myths(){
+        var fx=new FxConfig{AuraMask=65535,Form=AstralForm.Gate};
+        fx.Design.V[131]=63;fx.Design.V[132]=1023;fx.Design.V[101]=10;fx.Design.V[108]=4;
+        fx.Design.Quality=2;
+        foreach(int hz in new[]{30,60,120,240}){
+            var m=new AstralMotion();float dt=1f/hz;
+            var p=new AstralPose{Top=1.4f,Foot=-.8f,Right=true};var d=m.Divine;
+            for(int n=0;n<hz;n++)m.Step(p,fx,dt);
+            Check(d.State==0 && m.Open==0 && m.OtherWing.Count==114 && d.Reflect,"idle / asymmetry / mirror");
+            p.Strike=true;m.Step(p,fx,dt);
+            Check(d.State==0 && m.Reactions.Spray.Count<=12,"whiff does not grant a hit");
+            p.Strike=false;p.TargetX=2;
+            for(int h=0;h<3;h++){
+                p.Contact=true;m.Step(p,fx,dt);p.Contact=false;
+                Check(d.State==(h==2?2:1),"three actual strikes");
+                for(int n=0;n<hz/6;n++)m.Step(p,fx,dt);
+            }
+            p.Parry=true;m.Step(p,fx,dt);p.Parry=false;
+            Check(d.State==3 && d.Visions.Count>0,"counter ascends");
+            p.Critical=true;m.Step(p,fx,dt);Check(d.State==4 && d.Hue==2,"wrath overrides counter");
+            p.Contact=p.Kill=p.Boss=true;m.Step(p,fx,dt);Check(d.State==5,"boss takes priority");
+            p=new AstralPose{Binding=true,Top=1.4f};for(int n=0;n<hz;n++)m.Step(p,fx,dt);
+            Check(d.Bind>.98f,"clasp while binding");
+            p.Preview=4;m.Step(p,fx,dt);Check(d.State==1 && !d.Combat,"preview isolation");
+            p.Preview=0;m.Step(p,fx,dt);Check(d.State==0 && !d.Combat,"reset on exit");
+            for(int n=0;n<15;n++){
+                fx.Form=(AstralForm)n;fx.Design.V[101]=n;fx.Design.V[108]=14-n;fx.Design.V[115]=(n+3)%15;
+                p.Dash=p.Air=p.Jump2=p.Evade=n%2==0;p.Binding=false;m.Step(p,fx,dt);
+                Geometry(m.Wings);Geometry(m.OtherWing);Geometry(d.Visions);Geometry(d.Rear);Geometry(d.Front);Geometry(m.Sparks);
+            }
+            long first=GC.GetAllocatedBytesForCurrentThread();
+            for(int n=0;n<720;n++){p.Dash=n%13==0;p.Contact=n%9==0;p.Heavy=n%17==0;m.Step(p,fx,dt);}
+            Check(first==GC.GetAllocatedBytesForCurrentThread(),"myth traces allocate no managed memory");
+            m.ResetAction();Check(d.State<0 && !d.Combat && d.Visions.Count==0,"scene cleanup");
+        }
+        Console.WriteLine("PASS 15 mixed forms, 10 omens, 6 phases, 4 frame rates, real vs missed hits, parry, bind, boss, preview and allocation limits");
+    }
+
     public static void Run()
     {
+        Myths();
         Check(Marshal.SizeOf<AstralVertex>()==24 && Marshal.OffsetOf<AstralVertex>("U").ToInt32()==16, "D3D11 stream");
         var fx=FxConfig.Parse("#FX:5,264,0,26,45,0,0,3,2,88,105,100,1");
         Check(fx.AuraMask==88 && fx.SplitMode==5, "old settings");
@@ -184,8 +223,8 @@ static class AstralTests
         Check(fx.Serialize()==baseline.Serialize() && state.Index==3,"clean return to Astral");
         for (int i=0;i<state.Cards.Length;i++)
             Check(state.Cards[i][Palette.Offset(Palette.Hero)+2]==0x123400+i,"leave hero edits intact");
-        Check(Palette.Encode(state.Slots[0])==Palette.Encode(state.Cards[state.Cards.Length-1]) &&
-              Palette.Encode(state.Linked("test"))==Palette.Encode(state.Slots[0]),"profiles and links intact");
+        Check(Palette.Encode(state.Slots[0].Colors)==Palette.Encode(state.Cards[state.Cards.Length-1]) &&
+              Palette.Encode(state.Linked("test"))==Palette.Encode(state.Slots[0].Colors),"profiles and links intact");
         Console.WriteLine("PASS four outfits, independent colors, legacy saves, 30/60/120/240 Hz and no per-frame allocations");
     }
 
@@ -197,7 +236,7 @@ static class AstralTests
             var outfit=state.Fx;
             string saved=outfit.Serialize();
             Check(outfit.ScreenEnabled && (outfit.AuraMask&0xffc0)==0xffc0 && state.Current[0]==ids[i-5],"complete second collection");
-            Check(saved.Split(',').Length==101 && outfit.Clone().Serialize()==saved,"new profile round trip");
+            Check(saved.Split(',').Length==AstralDesign.Fields && outfit.Clone().Serialize()==saved,"new profile round trip");
             Check(FxConfig.Parse(saved.Substring(0,saved.LastIndexOf(','))).AuraMask==0,"partial extension cannot activate legacy attachments");
             foreach (var paint in outfit.Paint) Check(paint.Colors?.Length==4 && paint.Style>=0,"all ten paints authored");
             int key=outfit.LayerKey;

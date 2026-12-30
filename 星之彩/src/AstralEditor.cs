@@ -7,7 +7,8 @@ namespace StarColor
         int fxPiece, fxStop=1, fxCue;
         bool EditingPiece => tab==4 && fxSubTab==2;
         // Zero is live play. Idle preview is distinct from a paused attack.
-        internal static int PreviewCue => openEditor && openEditor.EditingPiece ? (openEditor.fxCue==0 ? -1 : openEditor.fxCue) : 0;
+        internal static int PreviewCue => openEditor && openEditor.tab==4 && openEditor.fxSubTab==7 && openEditor.phasePreview ? openEditor.phase+3 :
+            openEditor && openEditor.EditingPiece ? (openEditor.fxCue==0 ? -1 : openEditor.fxCue) : 0;
         string PieceName(int i) => (en?AstralTitlesEn:AstralTitlesZh)[i];
         static readonly string[] SigilNames = { "星轨仪", "蚀日冕", "蔷薇窗", "虚空荆棘", "月蝶", "龙角", "天衡", "魂灯", "孔雀", "冰晶", "碎星", "莲华", "衔尾蛇" };
         static readonly string[] SigilNamesEn = { "Orrery", "Eclipse", "Rose window", "Void thorns", "Moon moth", "Horns", "Scales", "Lantern", "Peacock", "Crystal", "Starfall", "Lotus", "Ouroboros" };

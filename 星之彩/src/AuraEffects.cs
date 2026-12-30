@@ -13,6 +13,14 @@ namespace StarColor
         Rigidbody2D rb;
         AstralRig rig;
 
+        internal static bool Observing=>live && live.rig!=null && live.rig.Observing;
+        internal static void Contact(Vector3 pos,bool killed,bool boss){
+            if(Observing)live.rig.Hit(pos.x,pos.y,killed,boss);
+        }
+        internal static void Guard(HeroController hero,bool evade){
+            if(!Observing || hero!=live.owner)return;
+            if(evade)live.rig.Evade=true;else live.rig.Parry=true;
+        }
         internal static void Damaged(HeroController hero)
         {
             if (live && live.owner==hero && live.rig!=null) live.rig.Hurt=true;
@@ -25,7 +33,7 @@ namespace StarColor
 
         internal static void Sync(HeroController hero, FxConfig fx, Texture ramp, Texture flow, int effects)
         {
-            if (!hero || fx == null || fx.AuraMask == 0) {
+            if (!hero || fx == null || !fx.HasArt) {
                 Clear();
                 AstralFailed = false;
                 return;
@@ -43,6 +51,7 @@ namespace StarColor
                     live.rb = hero.GetComponent<Rigidbody2D>();
                     live.rig = new AstralRig(host.transform);
                 }
+                CombatSignals.Tick(hero);
                 live.rig.Draw(hero, live.body, live.filter, live.rb, fx, ramp, flow, effects);
             } catch (Exception ex) {
                 Clear();
@@ -55,7 +64,7 @@ namespace StarColor
         {
             rig?.Dispose();
             rig = null;
-            if (live == this) live = null;
+            if (live == this) { CombatSignals.Clear(); live = null; }
         }
 
         void OnDestroy() => Release();
