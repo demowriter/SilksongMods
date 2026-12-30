@@ -200,6 +200,14 @@ namespace StarColor
         int frame = -1, scene;
         Layer wings, ring, eye, wake, sparks, seal, sigil, orbits, spray, screen;
         internal bool Heavy, Hurt, Custom;
+        int lastAttackCount;
+        // Adjacent slashes need not clear attacking for a rendered frame. Harpoon
+        // queues also advance the native count, so consume them without firing.
+        bool ReadSwing(HeroControllerStates state){
+            bool changed=state.attacking && lastAttackCount!=state.attackCount;
+            lastAttackCount=state.attackCount;
+            return changed;
+        }
         Layer companion,spell,rite;
         int bodyPass;
         bool raised;
@@ -362,7 +370,7 @@ namespace StarColor
                 X = pos.x, Y = pos.y, Vx = speed.x, Vy = speed.y, Mirrored = mirrored,
                 Top = page ? Mathf.Clamp(page.bounds.max.y, 1.15f, 2.35f) : 1.45f,
                 Air = !cs.onGround, Jump2 = cs.doubleJumping, Dash = cs.dashing || cs.airDashing,
-                Cast = cs.casting || cs.isBinding, Strike = cs.attacking,
+                Cast = cs.casting || cs.isBinding, Strike = cs.attacking, Swing=ReadSwing(cs), Dodging=cs.evading,
                 Charge = cs.nailCharging && hero.artChargeEffect && hero.artChargeEffect.activeSelf,
                 Charged = cs.nailCharging && hero.artChargedEffect && hero.artChargedEffect.activeSelf, Heavy = Heavy,
                 Critical = (effects & 2) != 0 || live && hero.IsHealthCritical(), Full = (effects & 4) != 0 || live && hero.playerData.silk>0 && hero.playerData.silk>=hero.playerData.CurrentSilkMax, Hit = (effects >> 3) / 255f

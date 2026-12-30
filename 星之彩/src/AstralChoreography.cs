@@ -28,7 +28,7 @@ namespace StarColor
             crush=Max(0,crush-dt);counter=Max(0,counter-dt);sidestep=Max(0,sidestep-dt);
             artTime=Max(0,artTime-dt);
             if(on && p.Parry)counter=.4f;
-            if(on && p.Evade){sidestep=.34f;trailX=p.X;trailY=p.Y;}
+            if(on && (p.DodgeStart || p.Evade)){sidestep=p.Evade?.34f:.24f;trailX=p.X;trailY=p.Y;}
             if(on && p.Contact && heavy>0){crush=.42f;heavyX=tx;heavyY=ty;}
             if(p.Kill){killX=tx;killY=ty;}
 
@@ -215,7 +215,7 @@ namespace StarColor
         }
         float heavyX,heavyY,killX,killY;
         void Watch(AstralPose p,float open,float a){
-            float t=time,b=Battle,sight=OldGod?Clamp((open-.1f)*2.8f):1;
+            float t=time,b=Battle,sight=OldGod?open*open*(3-2*open):1;
             if(sight<.008f)return;
             int copies=budget<.4f?1:budget<.6f?2:budget<.9f?3:5;
             for(int i=0;i<copies;i++){

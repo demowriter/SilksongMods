@@ -1,3 +1,9 @@
+## 1.5.2
+
+- The eye fades while sealed and brightens smoothly as it opens. Stored silk leaves a subtle glint.
+- Successive nail swings open the eye and spread the wings, even on a miss. Only actual hits build combat resonance.
+- Dodging now triggers the outfit as the dodge starts. A successful evade retains its stronger response.
+
 ## 1.5.1
 
 - The five Old Gods fold their wings and close their eyes at rest. Distinct nail colors and softer highlights keep the hero visible during Manifest and Judgment. Wings and sigils follow the hero’s render queue.

@@ -6,11 +6,11 @@ using GlobalEnums;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly:System.Reflection.AssemblyVersion("1.5.1.0")]
+[assembly:System.Reflection.AssemblyVersion("1.5.2.0")]
 
 namespace StarColor
 {
-    [BepInPlugin(Id,"星之彩","1.5.1")]
+    [BepInPlugin(Id,"星之彩","1.5.2")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         public const string Id="local.silksong.starcolor";
@@ -59,7 +59,7 @@ namespace StarColor
                 catch{state=new Palette();}
                 warning="backup";
             }
-            Logger.LogInfo($"星之彩 1.5.1 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
+            Logger.LogInfo($"星之彩 1.5.2 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
         }
         void Start(){
             if(!Supported){warning="gpu";return;}

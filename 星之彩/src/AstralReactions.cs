@@ -71,7 +71,7 @@ namespace StarColor
             if (lastMask==0 || dt==0) dx=dy=0;
             lastX=p.X;lastY=p.Y;
             // A held input that crosses a scene boundary is not a new attack.
-            bool strike=p.Heavy || p.Custom || (lastMask!=0 && ((p.Strike && !attacking) || (p.Skill && !casting)));
+            bool strike=p.Heavy || p.Custom || p.Swing || (lastMask!=0 && ((p.Strike && !attacking) || (p.Skill && !casting)));
             attacking=p.Strike;casting=p.Skill;
             bool fast=p.Dash || p.Sprint || Abs(p.Vx)>11;
             if ((lastMask & mask & FxConfig.AuraSteps)==0) travel=0;

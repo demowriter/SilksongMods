@@ -21,6 +21,38 @@ static class AstralTests
         for(int i=0;i<n;i++) Check(layer.Indices[i]>=0 && layer.Indices[i]<layer.Count, "index");
     }
 
+    static void ActionRhythm(){
+        foreach(int hz in new[]{15,30,60,120,240}){
+            var fx=new FxConfig{AuraMask=FxConfig.AuraEye|FxConfig.AuraWings,AuraActionBoost=true,Form=AstralForm.Rlyeh};
+            var v=fx.Design.V;v[AstralDesign.Flags]=63;
+            var m=new AstralMotion();var d=m.Divine;
+            var p=new AstralPose{Top=1.42f,Foot=-.78f,Full=true,Right=true};
+            void Advance(int count){for(int i=0;i<count;i++)m.Step(p,fx,1f/hz);}
+            Advance(hz*4);
+            Check(m.Seal.Vertices[0].Opacity<=46 && m.Sparks.Vertices[0].Opacity<=46,"closed seal and stored silk glint are faint");
+            float opened=0,energy=0,rest=1;
+            for(int n=1;n<=4;n++){
+                p.Swing=true;Advance(1);p.Swing=false;
+                p.Strike=true;Advance(hz/6);p.Strike=false;Advance(hz/8);
+                Check(d.Flurry==n*.25f && m.Open>opened && m.Energy>energy && d.Rest<rest,"distinct swings gradually reveal outfit");
+                Check(!d.Combat && d.State==0 && d.Resonance==0,"misses never build combat resonance");
+                opened=m.Open;energy=m.Energy;rest=d.Rest;
+            }
+            Check(m.Open>.95f && m.Eye.Vertices[0].Opacity>150,"fourth swing reveals iris");
+            Advance(hz*4);Check(m.Open<.01f && d.Rest>.97f && d.Flurry==0,"swing recovery");
+            p.Strike=true;Advance(hz*2);Check(d.Flurry==0,"held animation is not a new swing");
+            p.Strike=false;p.Charge=true;Advance(hz/3);p.Charge=false;Advance(hz);
+            Check(m.Impact==0 && m.Open<.02f,"cancel does not create heavy");
+            v[155]=10;p.Full=false;p.Dodging=true;Advance(1);
+            Check(d.State==2 && !d.Combat,"dodge can trigger visual stage before a clash");
+            Advance(hz);Check(d.State==0 && !d.Combat,"holding dodge is not another cue");
+            p.Evade=true;Advance(1);Check(d.State==2 && d.Combat,"confirmed evade keeps combat response");
+            p=default;m.ResetAction();p.Swing=p.Dodging=true;fx.AuraActionBoost=false;Advance(hz);
+            Check(d.Flurry==0 && m.Open==0 && d.State==0,"disabled boost");
+            fx.AuraActionBoost=true;p.Preview=3;Advance(hz);Check(d.Flurry==0 && m.Open==0,"preview ignores live attacks");
+        }
+    }
+
     static void Repose(){
         static float Extent(AstralMotion motion){
             float limit=0;
@@ -113,6 +145,7 @@ static class AstralTests
     public static void Run()
     {
         Repose();
+        ActionRhythm();
         Myths();
         Check(Marshal.SizeOf<AstralVertex>()==24 && Marshal.OffsetOf<AstralVertex>("U").ToInt32()==16, "D3D11 stream");
         var fx=FxConfig.Parse("#FX:5,264,0,26,45,0,0,3,2,88,105,100,1");

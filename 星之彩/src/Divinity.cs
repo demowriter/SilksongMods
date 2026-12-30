@@ -78,7 +78,10 @@ namespace StarColor
         internal float Spread=1, Eye=-1, Spin=1, Density=1, Bind, Battle, Gaze, Weight=1, Safety=1;
         internal bool Combat,Reflect;
         internal bool OldGod;
-        internal float Rest, Sleep;
+        internal float Rest, Sleep, Flurry;
+        // Visual rhythm only. Never feed swings into hit count, resonance or familiar attacks.
+        float swingWindow;
+        int swings;
         float still,attention;
         float life, chain, wrath, doom, riposte, avoided, slain, heavy, blast, jump, land, dash, strike, tx, ty, tearX, tearY, time, budget=1;
         float lag, lagY, pursuit, pursuitY;
@@ -87,7 +90,7 @@ namespace StarColor
         internal void Reset(){
             life=chain=wrath=doom=riposte=avoided=slain=heavy=blast=jump=land=dash=strike=Bind=Battle=Gaze=lag=lagY=pursuit=pursuitY=0;
             hits=0;wasDash=wasJump=wasAir=wasStrike=Combat=OldGod=false;
-            still=attention=Rest=Sleep=0;
+            swings=0;swingWindow=Flurry=still=attention=Rest=Sleep=0;
             State=Hue=Ring=Screen=-1;Spread=Spin=Density=Weight=Safety=budget=1;Eye=-1;
             Rear.Count=Front.Count=Visions.Count=0;ResetPlay();
         }
@@ -129,6 +132,8 @@ namespace StarColor
             float depth=forced || stopped && p.Rehearsal?1:Clamp((still-1.1f)/1.35f);
             Sleep=Ease(Sleep,depth*depth*(3-2*depth),stopped?5:14,dt);
             float target=!quiet?0:stopped?.69f+.31f*Sleep:p.Air?.16f:.55f;
+            if(resting && Flurry>0 && !p.Cast && !p.Binding && !p.Skill && !p.Dash && heavy<=0)
+                target=(p.Air?.16f:.69f)*(1-Flurry);
             if(resting && (p.Charge || p.Charged) && heavy<=0)target=.74f;
             Rest=Ease(Rest,target,target<Rest?19:forced?12:5,dt);
         }
@@ -138,6 +143,14 @@ namespace StarColor
             bool real=p.Preview==0 || p.Rehearsal;
             bool combat=real && d.Has(AstralDesign.Feedback|AstralDesign.Awaken);
             bool attack=p.Strike || p.Skill || p.Custom;
+            if(!fx.AuraActionBoost || p.Preview!=0){swings=0;swingWindow=Flurry=0;}
+            else {
+                swingWindow=Max(0,swingWindow-dt);
+                if(swingWindow<=0)swings=0;
+                // The hook and the animation edge may arrive in adjacent frames.
+                if(p.Swing && swingWindow<.68f){swings=Min(4,swings+1);swingWindow=.75f;}
+                Flurry=swings*.25f*Min(1,swingWindow/.32f);
+            }
             OldGod=fx.Form>=AstralForm.Rlyeh && d.Has(AstralDesign.Awaken);
             // Reuse the existing gaze query. Proximity wakes the eye but doesn't count as a hit.
             bool near=OldGod && p.Preview==0 && !p.Rehearsal && p.Focus && p.LookX*p.LookX+p.LookY*p.LookY<20.25f;
@@ -157,7 +170,8 @@ namespace StarColor
                 if(p.Danger)life=Max(life,.78f);
                 if(p.Hurt){life=3.6f;if(p.Critical)wrath=1.2f;}
                 if(p.Parry){riposte=.58f;life=3.6f;}
-                if(p.Evade){avoided=.44f;life=3.6f;}
+                if(p.DodgeStart || p.Evade)avoided=.44f;
+                if(p.Evade)life=3.6f;
                 if(p.Heavy)heavy=.56f;
                 if(p.Jump2 && !wasJump){jump=.39f;airX=p.X;airY=p.Y+p.Foot;}
                 if(!p.Air && wasAir)land=.34f;

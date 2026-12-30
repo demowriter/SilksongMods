@@ -67,7 +67,7 @@ namespace StarColor
         internal bool Focus, Rehearsal;
         internal int ArtFamily,ArtId;
         internal float X, Y, Vx, Vy, Top, Hit, Foot;
-        internal bool Sprint, Hurt, Right, Skill, Custom;
+        internal bool Sprint, Hurt, Right, Skill, Custom, Swing, Dodging, DodgeStart;
         internal bool Air, Jump2, Dash, Strike, Cast, Charge, Charged, Heavy, Full, Critical, Mirrored;
     }
 
@@ -90,7 +90,7 @@ namespace StarColor
         internal float Open { get; private set; }
         internal float Energy { get; private set; }
         float time, lean, lift, fold, burst, sweep, ringAngle, scale, strength, height;
-        bool lastJump, lastDash, lastCast, lastStrike;
+        bool lastJump, lastDash, lastCast, lastStrike, lastDodge;
         float chargeTime, release, focus, orbit;
         int preview;
         AstralForm form;
@@ -98,7 +98,7 @@ namespace StarColor
         internal void ResetAction()
         {
             chargeTime = release = focus = Impact = Open = Energy = burst = height = 0;
-            lastJump = lastDash = lastCast = lastStrike = airborne = false;
+            lastJump = lastDash = lastCast = lastStrike = lastDodge = airborne = false;
             landing = 0;
             Divine.Reset();OtherWing.Count=0;
             Reactions.Clear();
@@ -126,10 +126,16 @@ namespace StarColor
                 pose.Vx=pose.Vy=pose.Hit=0;
             }
             if(preview!=0 && !pose.Rehearsal)pose.Contact=pose.Evade=pose.Parry=pose.Binding=pose.Kill=pose.Boss=false;
+            bool linked = fx.AuraActionBoost || preview!=0;
+            // A dodge starts an animation. Only a confirmed counter supplies Evade.
+            pose.Dodging &= linked && preview==0;
+            pose.DodgeStart=pose.Dodging && !lastDodge;
+            lastDodge=pose.Dodging;
+            pose.Dash |= pose.Dodging;
+            pose.Swing=linked && preview==0 && (pose.Swing || pose.Strike && !lastStrike && !pose.Heavy);
             Divine.Step(pose,fx,dt);
             var design=fx.Design;
             form=Divine.Form;
-            bool linked = fx.AuraActionBoost || preview!=0;
             bool resting = Divine.OldGod && Divine.State==0;
             bool full = linked && pose.Full && !resting, critical = linked && pose.Critical && !resting;
             bool dash = linked && pose.Dash;
@@ -137,11 +143,13 @@ namespace StarColor
             if (!linked) burst = 0;
             else if (pose.Jump2 && !lastJump || pose.Cast && !lastCast || pose.Heavy)
                 burst = 1f;
-            else if (pose.Strike && !lastStrike || dash && !lastDash) burst = Max(burst, .54f);
+            else if (pose.Swing) burst=Max(burst,.28f+.66f*Divine.Flurry);
+            else if (dash && !lastDash) burst = Max(burst, .54f);
             lastJump = pose.Jump2; lastDash = pose.Dash; lastCast = pose.Cast;
             lastStrike = pose.Strike;
             float power = linked ? Max(burst, Max(pose.Hit, pose.Charge || pose.Charged || pose.Cast ? .88f :
                 critical ? .75f : full ? .53f : dash ? .5f : 0)) : 0;
+            power=Max(power,Divine.Flurry*.79f);
             Energy = Ease(Energy, power, power > Energy ? 48 : 7, dt);
             burst = Max(0, burst - 2.25f * dt);
             float move = linked ? Min(1, Abs(pose.Vx) * .089f) : 0;
@@ -166,8 +174,9 @@ namespace StarColor
                 linked && pose.Cast ? .8f : 0;
             if(Divine.Eye>=0 && release<=.22f && !charging)eye=Divine.Eye;
             bool glance=resting && linked && preview==0 && !charging && release<=0;
-            if(glance)eye=Max(eye,pose.Cast?.8f:pose.Strike || pose.Custom?.62f:dash?.47f:0);
-            float eyeRate=Divine.State<0 || glance && eye>Open?21:3000f/design.V[135+Divine.State*10+8];
+            if(glance)eye=Max(eye,pose.Cast?.8f:pose.Custom && Divine.Flurry==0?.62f:dash?.47f:0);
+            if(!charging && release<=0 && Divine.Flurry>0)eye+=(1-eye)*Divine.Flurry;
+            float eyeRate=Divine.State<0 || (glance || Divine.Flurry>0) && eye>Open?21:3000f/design.V[135+Divine.State*10+8];
             Open = Ease(Open,eye,release>0?75:Divine.State>=0?eyeRate:eye>Open?21:13,dt);
             if (height == 0) height = pose.Top;
             height = Ease(height, pose.Top, 10, dt);
@@ -367,6 +376,7 @@ namespace StarColor
                 fan += response*(lift * (.14f - .052f * blade) + Energy * (.115f - .086f * blade));
                 float span = reach * scale * (1 + response*(.13f * lift + .24f * Energy - .25f * focus + .26f * Impact + Divine.ContactWave*.14f));
                 float open=Divine.Spread*fx.Design.V[129+part]*.01f;
+                open*=1+response*Divine.Flurry*(Divine.OldGod && Divine.State==0?.52f:.15f)*(1-focus);
                 span*=Min(1.34f,.6f+.4f*open)*(1-.34f*Divine.Bind);
                 fan=fan*Min(1.45f,open)*(1-Divine.Bind)+Divine.Bind*(1.21f-.31f*blade);
                 bow-=Divine.Bind*2.44f;
@@ -590,18 +600,21 @@ namespace StarColor
         void Oracle(bool storedSilk)
         {
             float split = (left+right)*.5f;
-            float alpha = Min(1,.56f+.44f*strength);
+            // Premultiplied artwork: fade the seal, iris and silk glint together.
+            float clarity=Open*Open*(3-2*Open);
+            float visibility=.18f+.82f*clarity;
+            float alpha = Min(1,.56f+.44f*strength)*visibility;
             float y = height + (.48f + .21f*focus + .47f*Impact)*scale + .055f*(float)Sin(time*2.15f);
             float reveal = Max(0,Min(1,(Open-.1f)*2.8f));
             if (reveal < 1) {
                 float w = scale*(.94f+.04f*(float)Sin(time*1.85f)+.21f*focus);
-                Seal.Pair(-w,y,0,.39f*w,0,0,1,split,focus,0,(1-reveal)*alpha);
-                Seal.Pair(w,y,0,.39f*w,1,0,1,split,focus,1,(1-reveal)*alpha);
+                Seal.Pair(-w,y,0,.39f*w,0,0,1,split,focus*clarity,0,(1-reveal)*alpha);
+                Seal.Pair(w,y,0,.39f*w,1,0,1,split,focus*clarity,1,(1-reveal)*alpha);
                 float pulse=storedSilk?.5f+.5f*(float)Sin(time*2.2f):0;
                 float glint=storedSilk?.32f*w*(float)Sin(time*1.51f):0;
                 float size=storedSilk?.14f+.11f*pulse:Divine.OldGod?.11f:.22f;
-                Sparks.Quad(glint,y,scale*(size+.12f*focus),0,split,Max(focus,pulse),
-                            (1-reveal)*(Divine.OldGod?.39f+.56f*pulse:.86f),.25f,.75f,.243f);
+                Sparks.Quad(glint,y,scale*(size+.12f*focus),0,split,Max(focus,pulse)*visibility,
+                            visibility*(1-reveal)*(Divine.OldGod?.39f+.56f*pulse:.86f),.25f,.75f,.243f);
             }
             if (reveal > 0) {
                 float wide = (1.05f + .32f*Open + .51f*Impact)*scale;
@@ -609,7 +622,7 @@ namespace StarColor
                     float u = i/12f, x = u*2-1;
                     float lid = .54f+.46f*Open + (1-Open)*x*x*.2f;
                     Eye.Pair(x*wide,y-.041f*scale*x*x,0,.515f*wide*lid,
-                             u,.482f,1,split,Max(Impact,Divine.Contract),u,reveal*alpha);
+                             u,.482f,1,split,Max(Impact,Divine.Contract)*clarity,u,reveal*alpha);
                 }
             }
             if (focus < .01f && release==0) return;
@@ -620,7 +633,7 @@ namespace StarColor
                 float intensity = release>0 ? 1-f : focus*(float)Sin(f*PI);
                 float x = scale*radius*(float)Cos(theta);
                 float dy = scale*radius*.61f*(float)Sin(theta);
-                Sparks.Quad(x,y+dy,scale*(.12f+.18f*Impact),theta,split,Impact,intensity,.25f,.75f,.244f);
+                Sparks.Quad(x,y+dy,scale*(.12f+.18f*Impact),theta,split,Impact,intensity*visibility,.25f,.75f,.244f);
             }
         }
     }
