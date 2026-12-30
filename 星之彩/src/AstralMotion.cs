@@ -62,7 +62,8 @@ namespace StarColor
     internal struct AstralPose
     {
         internal int Preview;
-        internal float X, Y, Vx, Vy, Top, Hit;
+        internal float X, Y, Vx, Vy, Top, Hit, Foot;
+        internal bool Sprint, Hurt, Right, Skill;
         internal bool Air, Jump2, Dash, Strike, Cast, Charge, Charged, Heavy, Full, Critical, Mirrored;
     }
 
@@ -73,7 +74,11 @@ namespace StarColor
         internal readonly AstralStrip Crown = new AstralStrip(2, 1) { Row=FxConfig.HaloRow };
         internal readonly AstralStrip Eye = new AstralStrip(1, 12) { Row=FxConfig.EyeRow };
         internal readonly AstralStrip Seal = new AstralStrip(1, 1) { Row=FxConfig.EyeRow };
-        internal readonly AstralStrip Sigil = new AstralStrip(2, 1) { Row=FxConfig.SigilRow };
+        // A page is batched across the two back rings and the projected floor ring.
+        internal readonly AstralStrip Sigil = new AstralStrip(5, 1), Orbits = new AstralStrip(5, 1);
+        internal readonly AstralReactions Reactions = new AstralReactions();
+        float landing;
+        bool airborne;
         internal readonly AstralStrip Sparks = new AstralStrip(1 + Jewels + 6 * 3 + 5 + 10, 1);
         internal readonly AstralWake Wake = new AstralWake();
         internal float Open { get; private set; }
@@ -87,7 +92,9 @@ namespace StarColor
         internal void ResetAction()
         {
             chargeTime = release = focus = Impact = Open = Energy = burst = height = 0;
-            lastJump = lastDash = lastCast = lastStrike = false;
+            lastJump = lastDash = lastCast = lastStrike = airborne = false;
+            landing = 0;
+            Reactions.Clear();
         }
         float left, right;
         static float Ease(float from, float to, float rate, float dt) =>
@@ -95,7 +102,7 @@ namespace StarColor
 
         internal void Step(AstralPose pose, FxConfig fx, float dt)
         {
-            if (dt < 0 || dt > .1f) { Wake.Clear(); dt = 0; }
+            if (dt < 0 || dt > .1f) { Wake.Clear(); ResetAction(); dt = 0; }
             time += dt;
             form = fx.Form;
             scale = fx.AuraScale * .01f;
@@ -107,7 +114,7 @@ namespace StarColor
             if (preview!=0) {
                 pose.Charged=preview==1;
                 pose.Heavy=preview==2;
-                pose.Dash=pose.Strike=pose.Cast=pose.Charge=false;
+                pose.Dash=pose.Strike=pose.Cast=pose.Charge=pose.Hurt=pose.Skill=pose.Sprint=false;
                 pose.Air=pose.Jump2=pose.Critical=pose.Full=false;
                 pose.Vx=pose.Vy=pose.Hit=0;
             }
@@ -131,7 +138,8 @@ namespace StarColor
             lift = Ease(lift, linked && pose.Air ? (pose.Vy > 0 ? 1f : .55f) : 0, 12, dt);
             sweep += dt * (1.65f + 2.15f * lift + move + Energy);
             float spin = form == AstralForm.Tempest ? 2.35f : form == AstralForm.Tide ? -.7f :
-                         form == AstralForm.Blossom ? .52f : 1f;
+                         form == AstralForm.Blossom ? .52f : form == AstralForm.Chronos ? -1.9f :
+                         form == AstralForm.Luna ? .46f : form == AstralForm.Wraith ? -.53f : 1f;
             ringAngle += dt * spin * (.082f + Energy * .88f + (critical ? .45f : 0));
             // The idle crown is a sealed jewel. Only an accepted nail art can
             // trigger the impact. Cancelling a charge simply reseals it.
@@ -149,10 +157,13 @@ namespace StarColor
             bool split = fx.SplitMode != FxConfig.SplitOff;
             left = split && !fx.SplitWorldLock && pose.Mirrored ? 1 : 0;
             right = split ? 1 - left : 0;
-            Sparks.Count = Wings.Count = Eye.Count = Seal.Count = Crown.Count = Sigil.Count = 0;
-            if ((fx.AuraMask & FxConfig.AuraSigil) != 0) {
+            Sparks.Count = Wings.Count = Eye.Count = Seal.Count = Crown.Count = Sigil.Count = Orbits.Count = 0;
+            Reactions.Step(pose, fx, dt);
+            if ((fx.AuraMask & FxConfig.Rings) != 0) {
+                landing = airborne && !pose.Air ? 1 : Max(0,landing-2.6f*dt);
+                airborne = pose.Air;
                 orbit += dt * (.078f + .54f * focus + 1.45f * Impact);
-                Background(fx);
+                Background(fx, pose);
             }
             if ((fx.AuraMask & FxConfig.AuraHalo) != 0) { Sparks.Row=FxConfig.HaloRow; Astrolabe(critical); }
             if ((fx.AuraMask & FxConfig.AuraEye) != 0) { Sparks.Row=FxConfig.EyeRow; Oracle(); }
@@ -200,6 +211,40 @@ namespace StarColor
                 float fan = blade == 0 ? .49f : blade == 1 ? .10f : -.285f;
                 float reach = 3.04f - .39f * blade, breadth = 1, bow = 0, flutter = .048f;
                 switch (form) {
+                    case AstralForm.Luna:
+                        // A high butterfly wing, a rounded hindwing and a narrow pendulum tail.
+                        phase *= 1.84f;
+                        fan = blade == 0 ? .83f : blade == 1 ? .1f : -.49f;
+                        flutter = blade == 2 ? .16f : .105f;
+                        reach = blade == 0 ? 3.43f : blade == 1 ? 2.68f : 2.33f;
+                        breadth = blade == 2 ? 1.21f : 2.12f;
+                        bow = blade == 2 ? -.29f : .12f*(float)Cos(phase);
+                        break;
+                    case AstralForm.Wyrm:
+                        fan = 1.06f-.56f*blade+.19f*focus;
+                        bow = -.33f+.31f*Impact;
+                        reach = 3.66f-.54f*blade;
+                        breadth = 1.45f; flutter = .036f;
+                        break;
+                    case AstralForm.Chronos:
+                        // Rigid feather blades open like escapement hands.
+                        fan = .47f-.45f*blade + (1-blade)*(.13f*(float)Sin(phase)+.34f*Impact-.19f*focus);
+                        reach = blade==1 ? 3.72f : 2.52f;
+                        breadth = 1.12f; flutter = .008f;
+                        break;
+                    case AstralForm.Wraith:
+                        phase = phase*1.24f + blade*.23f;
+                        fan = .73f-.31f*blade;
+                        reach = 3.25f-.21f*blade;
+                        breadth = 1.04f; flutter = .11f;
+                        bow = -.59f + .24f*(float)Sin(phase) + .44f*Impact;
+                        break;
+                    case AstralForm.Plume:
+                        fan = (1.27f-.66f*blade)*(1-.26f*focus);
+                        reach = 3.35f-.26f*blade;
+                        breadth = 1.86f; flutter = .073f;
+                        bow = -.07f-.13f*blade+.16f*Impact;
+                        break;
                     case AstralForm.Eclipse:
                         // Upright solar rays fold towards the iris, then fan out.
                         fan = 1.02f - .49f*blade + .18f*focus - .14f*Impact;
@@ -241,10 +286,16 @@ namespace StarColor
                     (1 - .69f * fold * forward) * (.57f + .43f * strength);
                 float dy = ((RowBottom[blade] - RowTop[blade]) * .5f) / 1120f * thick;
                 float pivot = (Root[blade] - (RowBottom[blade] + RowTop[blade]) * .5f) / 1120f * thick;
+                bool modern = form >= AstralForm.Luna;
+                float bottom = 1 - RowBottom[blade]/1254f, top = 1 - RowTop[blade]/1254f;
+                if (modern) {
+                    bottom=1-(blade*200+198)/1024f; top=1-(blade*200+2)/1024f;
+                    dy=.104f*thick; pivot=0;
+                }
                 for (int i = 0; i <= Steps; i++)
                 {
                     float u = (float)i / Steps;
-                    float along = (u * 1254f - 115f) / 1120f;
+                    float along = modern ? (u-.069f)/.91f : (u * 1254f - 115f) / 1120f;
                     float bend = (float)Sin(phase - 1.85f * along);
                     float angle = fan + (flutter + .085f * lift) * bend + bow * along * (1 - fold)
                         - fold * (fan * .59f + .08f) - .053f * wind;
@@ -254,10 +305,9 @@ namespace StarColor
                     float x = side * (.12f * scale + length * cos - pivot * sin);
                     float y = .22f + (.12f - .11f * blade) * scale + length * sin + pivot * cos
                             + along * along * curl * scale;
-                    Wings.Pair(x, y, -side * sin * dy, cos * dy, u, 1 - RowBottom[blade]/1254f,
-                        1 - RowTop[blade]/1254f, side < 0 ? left : right, Energy, u, alpha);
+                    Wings.Pair(x, y, -side * sin * dy, cos * dy, u, bottom, top, side < 0 ? left : right, Energy, u, alpha);
                     if (i == Steps) {
-                        float tip = dy * (blade == 0 ? .88f : .93f);
+                        float tip = modern ? 0 : dy * (blade == 0 ? .88f : .93f);
                         float tx = x - side * (tip * sin + .025f * span), ty = y + tip * cos;
                         float zone = side < 0 ? left : right;
                         float pulse = .5f + .5f * (float)Sin(phase * 2.7f + side * .33f);
@@ -313,6 +363,23 @@ namespace StarColor
             float split = (left + right) * .5f;
             float tilt = 0, squash = 1;
             switch (form) {
+                case AstralForm.Luna:
+                    r *= .81f+.08f*focus; cy = eyeY-.22f*scale;
+                    squash = .29f+.17f*Impact; tilt=.12f*(float)Sin(time*1.65f);
+                    break;
+                case AstralForm.Wyrm:
+                    r *= .94f+.13f*Impact; cy=eyeY-r*.66f;
+                    break;
+                case AstralForm.Chronos:
+                    r *= 1.04f; squash=.49f+.12f*Impact; tilt=.49f-.21f*focus;
+                    break;
+                case AstralForm.Wraith:
+                    cy = eyeY + .13f*scale; r *= .83f; squash=.38f;
+                    tilt=.21f*(float)Cos(time*1.5f);
+                    break;
+                case AstralForm.Plume:
+                    r *= 1.18f; cy = .21f; squash=.91f;
+                    break;
                 case AstralForm.Eclipse:
                     r *= .84f - .13f*focus + .24f*Impact;
                     cy = eyeY - r*.67f;
@@ -353,28 +420,50 @@ namespace StarColor
                 Incline(Crown, 0, cy, squash, tilt);
                 Incline(Sparks, firstSpark, cy, squash, tilt);
             }
-            if (form == AstralForm.Tempest) {
+            if (form == AstralForm.Tempest || form == AstralForm.Chronos) {
                 Crown.Quad(0,cy,r,-ringAngle,split,Energy,(.56f+.22f*Energy)*halo);
                 Incline(Crown, 4, cy, squash, -tilt);
             }
         }
 
-        void Background(FxConfig fx)
+        void Ring(int id, int row, float y, float r, float angle, float opacity, float squash = 1)
+        {
+            bool extended = id >= 4;
+            var strip = extended ? Orbits : Sigil;
+            int side = extended ? 3 : 2;
+            int tile = extended ? id-4 : id;
+            int first = strip.Count;
+            strip.Row = row;
+            strip.Quad(0,y,r,angle,(left+right)*.5f,Energy,opacity,
+                (tile%side+.5f)/side,1-(tile/side+.5f)/side,.494f/side);
+            if (squash != 1) Incline(strip,first,y,squash,0);
+        }
+
+        void Background(FxConfig fx, AstralPose pose)
         {
             float size = fx.SigilSize * .01f * scale;
             float y = .31f + .06f * (float)Sin(time*1.15f);
             float angle = fx.Sigil==1 ? orbit : fx.Sigil==2 ? .11f*(float)Sin(orbit*1.41f) : -orbit;
-            float a = fx.SigilOpacity*.01f * (.69f+.26f*focus+.56f*Impact) * (1-.43f*fold);
+            float a = (.69f+.26f*focus+.56f*Impact) * (1-.43f*fold);
             if (form != AstralForm.Astral) a *= 1 - .19f*focus - .27f*Impact;
             float r = size*(2.97f + .08f*(float)Sin(time*1.82f) - .41f*focus + .62f*Impact);
-            float u = (fx.Sigil & 1) == 0 ? .25f : .75f;
-            float v = fx.Sigil < 2 ? .75f : .25f;
-            float split = (left+right)*.5f;
-            Sigil.Quad(0,y,r,angle,split,Energy,a,u,v,.248f);
-            if (release>0) {
-                float life = release/.56f;
-                Sigil.Quad(0,y,size*(2.24f+2.53f*(1-life*life)),-angle,split,1,
-                           a*.8f*life*life,u,v,.248f);
+            if ((fx.AuraMask & FxConfig.AuraSigil)!=0) {
+                float outer = fx.SigilOpacity*.01f*a;
+                Ring(fx.Sigil,FxConfig.SigilRow,y,r,angle,outer);
+                if (release>0) {
+                    float life = release/.56f;
+                    Ring(fx.Sigil,FxConfig.SigilRow,y,size*(2.24f+2.53f*(1-life*life)),-angle,outer*.8f*life*life);
+                }
+            }
+            if ((fx.AuraMask & FxConfig.AuraInner)!=0)
+                Ring(fx.Inner,FxConfig.InnerRow,y,r*fx.InnerSize*.01f,
+                     (fx.Sigil==1?-1:1)*orbit*1.73f+.38f,fx.InnerOpacity*.01f*a);
+            if ((fx.AuraMask & FxConfig.AuraGround)!=0 && !pose.Air) {
+                float radius = fx.GroundSize*.0155f*scale*(1+.07f*(float)Sin(time*2.4f)+.18f*Energy);
+                float alpha = fx.GroundOpacity*.01f*(.83f+.17f*Energy);
+                Ring(fx.Ground,FxConfig.GroundRow,pose.Foot,radius,-orbit*2.3f,alpha,.24f);
+                if (landing>0) Ring(fx.Ground,FxConfig.GroundRow,pose.Foot,radius*(1.8f-.8f*landing),
+                                    orbit,landing*alpha,.24f);
             }
         }
 

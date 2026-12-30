@@ -6,11 +6,11 @@ using GlobalEnums;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly:System.Reflection.AssemblyVersion("1.2.4.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
 
 namespace StarColor
 {
-    [BepInPlugin(Id,"星之彩","1.2.4")]
+    [BepInPlugin(Id,"星之彩","1.3.0")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         public const string Id="local.silksong.starcolor";
@@ -38,9 +38,12 @@ namespace StarColor
         void Awake(){
             try{
                 inputHooks=new HarmonyLib.Harmony(Id);
+                // On some Mono installs GetName cannot decode the Unity assembly path.
+                // Check first so Harmony cannot leave a half-registered cursor patch.
+                typeof(Cursor).Assembly.GetName();
                 inputHooks.Patch(HarmonyLib.AccessTools.Method(typeof(InputHandler),"SetCursorEnabled",new[]{typeof(bool)}),
                     prefix:new HarmonyLib.HarmonyMethod(typeof(Plugin),nameof(HoldCursor)));
-            }catch(Exception ex){Logger.LogWarning("Cursor hook unavailable. "+ex.Message);}
+            }catch(Exception ex){Logger.LogWarning("Using LateUpdate cursor fallback. "+ex.Message);}
             try{
                 inputHooks.Patch(HarmonyLib.AccessTools.Method(typeof(HeroController),"CanNailArt",Type.EmptyTypes),
                     postfix:new HarmonyLib.HarmonyMethod(typeof(Plugin),nameof(OnNailArt)));
@@ -54,7 +57,7 @@ namespace StarColor
                 catch{state=new Palette();}
                 warning="backup";
             }
-            Logger.LogInfo($"星之彩 1.2.4 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
+            Logger.LogInfo($"星之彩 1.3.0 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
         }
         void Start(){
             if(!Supported){warning="gpu";return;}
@@ -146,7 +149,8 @@ namespace StarColor
         void OnDestroy(){
             Show(false);
             AstralArt.ClosePreview();
-            inputHooks?.UnpatchSelf();
+            try{inputHooks?.UnpatchSelf();}
+            catch(Exception ex){Logger.LogWarning("Unable to remove input hooks. "+ex.Message);}
             CrestHooks.Remove();
             FlowRenderer.Shutdown();
             DisposeEditor();

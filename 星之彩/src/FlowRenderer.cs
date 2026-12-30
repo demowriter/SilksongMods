@@ -179,7 +179,12 @@ namespace StarColor
                 PackSigned(poseLean,0.95f),
                 PackSigned(poseCurve,1.0f));
         }
-        static void Damaged(){if(live && (scope&Palette.Pulse)!=0)hitAt=Time.time;}
+        static bool WatchVeil => config?.Fx != null && config.Fx.ScreenEnabled && config.Fx.HurtScreen!=0;
+        static void Damaged(){
+            if(!live)return;
+            if((scope&Palette.Pulse)!=0)hitAt=Time.time;
+            if(WatchVeil)AuraEffects.Damaged(observed);
+        }
         static void Listen(HeroController hero){
             if(ReferenceEquals(hero,observed))return;
             if(observed)observed.OnTakenDamage-=Damaged;
@@ -188,7 +193,7 @@ namespace StarColor
             if(observed)observed.OnTakenDamage+=Damaged;
         }
         static void Status(HeroController hero){
-            Listen((scope&Palette.Pulse)!=0?hero:null);
+            Listen((scope&Palette.Pulse)!=0 || WatchVeil ? hero : null);
             effects=lowSpec?1:0;
             if((scope&(Palette.Critical|Palette.FullSilk|Palette.Pulse))==0)return;
             var pd=hero.playerData;

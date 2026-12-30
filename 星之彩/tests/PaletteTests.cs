@@ -132,6 +132,14 @@ static class PaletteTests
             Require(reloaded.Fx.Serialize()==p.Fx.Serialize(),"fx roundtrip");
             Require(migrated.Current.Length==Palette.Full && migrated.Current[Palette.Offset(7)+1]==0x234567 &&
                 migrated.Resolve("VoidCrest",true,false).SequenceEqual(migrated.Current) && migrated.Language==0,"legacy upgrade");
+            AstralPresets.Equip(p,AstralForm.Chronos);
+            p.Fx.Paint[FxConfig.ScreenRow-1].Colors[2]=0x104382;
+            p.Fx.Ground=2; p.Fx.InnerSize=77; p.Fx.HurtScreen=5;
+            p.Save(path);
+            var full=Palette.Read(path);
+            Require(full.Fx.Serialize()==p.Fx.Serialize() && full.Current.SequenceEqual(p.Current),"extended FX on disk");
+            Require(full.Linked("Hunter").SequenceEqual(p.Linked("Hunter")),"crest snapshot after outfit change");
+            Require(Palette.Read(path+".bak").Fx.Serialize()==reloaded.Fx.Serialize(),"previous outfit backed up");
             File.WriteAllText(path,"corrupt");
             bool rejected=false;
             try{Palette.Read(path);}catch(InvalidDataException){rejected=true;}

@@ -4,7 +4,7 @@ using System.Globalization;
 namespace StarColor
 {
     // Appended to #FX. Zero keeps the original Astral rig for old saves.
-    internal enum AstralForm { Astral, Eclipse, Tempest, Tide, Blossom }
+    internal enum AstralForm { Astral, Eclipse, Tempest, Tide, Blossom, Luna, Wyrm, Chronos, Wraith, Plume }
 
     internal sealed class AstralPaint
     {
@@ -25,6 +25,12 @@ namespace StarColor
         {
             Colors = null;
             Style = Speed = Glow = -1;
+        }
+
+        internal void CopyFrom(AstralPaint source)
+        {
+            Style=source.Style; Speed=source.Speed; Glow=source.Glow;
+            Colors=(int[])source.Colors?.Clone();
         }
 
         internal string Encode() => $",{Style},{Speed},{Glow}," +
@@ -63,20 +69,39 @@ namespace StarColor
         internal const int AuraTrail = 1 << 8;      // 丝滑拖尾光效
         internal const int AuraEye = 1 << 9;
         internal const int AuraSigil = 1 << 10;
-        internal const int AuraAllMask = (1 << 11) - 1;
+        internal const int AuraInner = 1 << 11, AuraGround = 1 << 12, AuraSteps = 1 << 13,
+            AuraStrike = 1 << 14, AuraScreen = 1 << 15;
+        internal const int AuraAllMask = (1 << 16) - 1;
+        internal const int Rings = AuraSigil | AuraInner | AuraGround;
+        internal const int Reactions = AuraSteps | AuraStrike | AuraScreen;
         internal const int AstralMask = AuraWings | AuraHalo | AuraEye | AuraTrail;
-        // Rows 1..5 correspond to the attachment rows of the GPU palette.
+        // Keep the first five palette rows stable for the 1.2.4 profile.
         internal const int WingRow=1, HaloRow=2, EyeRow=3, TrailRow=4, SigilRow=5;
-        internal static readonly int[] Pieces = { AuraWings, AuraHalo, AuraEye, AuraTrail, AuraSigil };
+        internal const int InnerRow=6, GroundRow=7, StepsRow=8, StrikeRow=9, ScreenRow=10;
+        internal static readonly int[] Pieces = { AuraWings, AuraHalo, AuraEye, AuraTrail, AuraSigil,
+            AuraInner, AuraGround, AuraSteps, AuraStrike, AuraScreen };
         internal readonly AstralPaint[] Paint = {
+            new AstralPaint(), new AstralPaint(), new AstralPaint(), new AstralPaint(), new AstralPaint(),
             new AstralPaint(), new AstralPaint(), new AstralPaint(), new AstralPaint(), new AstralPaint()
         };
         internal int Sigil, SigilSize = 100, SigilOpacity = 60;
         internal AstralForm Form;
+        internal int Inner, InnerSize=60, InnerOpacity=70, Ground, GroundSize=100, GroundOpacity=75;
+        internal int Steps, Strike, IdleScreen, StrikeScreen, HurtScreen, FastScreen, ScreenOpacity=52;
+        internal bool ScreenEnabled => (AuraMask & AuraScreen)!=0 && (IdleScreen|StrikeScreen|HurtScreen|FastScreen)!=0;
+        internal bool NewArt => Form >= AstralForm.Luna;
+        internal bool UsesRingPage(bool extended) =>
+            ((AuraMask & AuraSigil) != 0 && (Sigil >= 4) == extended) ||
+            ((AuraMask & AuraInner) != 0 && (Inner >= 4) == extended) ||
+            ((AuraMask & AuraGround) != 0 && (Ground >= 4) == extended);
 
-        // Built-in quick Zone-B swatches (index 0 = Pure Black, 1 = Pure White, 2..9 = vibrant themes)
+        // The desktop editor mutates this instance. Only rebind when a page or layer changes.
+        internal int LayerKey => AuraMask | ((int)Form<<16) | (UsesRingPage(false)?1<<20:0) |
+            (UsesRingPage(true)?1<<21:0) | (ScreenEnabled?1<<22:0);
+
+        // Built-in quick Zone-B swatches.
         internal static readonly string[] ZoneBNamesZh = { "玄黑", "圣白", "血焰", "霜月", "紫霆", "鎏金", "碧潮", "绯樱" };
-        internal static readonly string[] ZoneBNamesEn = { "Obsidian", "Pure White", "Crimson", "Frost", "Violet", "Gilded", "Jade", "Blossom" };
+        internal static readonly string[] ZoneBNamesEn = { "Obsidian", "White", "Crimson", "Frost", "Violet", "Gilded", "Jade", "Blossom" };
         internal static readonly int[][] ZoneBSwatches =
         {
             // shade, core, light, glint, seamColor, materialStyle
@@ -143,6 +168,8 @@ namespace StarColor
             AuraScale = 100;
             AuraActionBoost = true;
             Sigil = 0; SigilSize = 100; SigilOpacity = 60;
+            Inner=Ground=Steps=Strike=IdleScreen=StrikeScreen=HurtScreen=FastScreen=0;
+            InnerSize=60; InnerOpacity=70; GroundSize=100; GroundOpacity=75; ScreenOpacity=52;
             Form = AstralForm.Astral;
             foreach (var paint in Paint) paint.Reset();
         }
@@ -152,8 +179,13 @@ namespace StarColor
             string line = $"#FX:{SplitMode},{SplitAngle},{SplitOffset},{SplitSoftness},{SplitSeam}," +
                    $"{(SplitWorldLock ? 1 : 0)},{(SplitApplyMoves ? 1 : 0)},{SplitZoneB},{SplitZoneBStyle}," +
                    $"{AuraMask},{AuraIntensity},{AuraScale},{(AuraActionBoost ? 1 : 0)},1,{Sigil},{SigilSize},{SigilOpacity}";
-            foreach (var paint in Paint) line += paint.Encode();
-            return line + "," + (int)Form;
+            // Keep the first 53 fields in their original order, including form at index 52.
+            var result = new System.Text.StringBuilder(line, 512);
+            for (int i=0;i<5;i++) result.Append(Paint[i].Encode());
+            result.Append($",{(int)Form},{Inner},{InnerSize},{InnerOpacity},{Ground},{GroundSize},{GroundOpacity}," +
+                          $"{Steps},{Strike},{IdleScreen},{StrikeScreen},{HurtScreen},{FastScreen},{ScreenOpacity}");
+            for (int i=5;i<Paint.Length;i++) result.Append(Paint[i].Encode());
+            return result.ToString();
         }
 
         internal static FxConfig Parse(string line)
@@ -161,7 +193,8 @@ namespace StarColor
             var fx = new FxConfig();
             if (string.IsNullOrEmpty(line) || !line.StartsWith("#FX:", StringComparison.Ordinal)) return fx;
             var parts = line.Substring(4).Split(',');
-            if (parts.Length < 13) return fx;
+            // A truncated extension must not clamp a 16-bit mask to every old attachment.
+            if (parts.Length < 13 || (parts.Length > 53 && parts.Length < 101)) return fx;
             int Read(int i, int def, int min, int max)
             {
                 if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int v)) return def;
@@ -177,18 +210,32 @@ namespace StarColor
             fx.SplitZoneB = Read(7, 0, 0, ZoneBSwatches.Length - 1);
             fx.SplitZoneBStyle = Read(8, 0, 0, 7);
             bool legacy = parts.Length < 17;
-            fx.AuraMask = Read(9, 0, 0, legacy ? 511 : AuraAllMask);
+            bool extended = parts.Length >= 101;
+            fx.AuraMask = Read(9, 0, 0, legacy ? 511 : extended ? AuraAllMask : 2047);
             if (legacy && (fx.AuraMask & AuraHalo) != 0) fx.AuraMask |= AuraEye;
             fx.AuraIntensity = Read(10, 100, 20, 200);
             fx.AuraScale = Read(11, 100, 50, 200);
             fx.AuraActionBoost = Read(12, 1, 0, 1) == 1;
             // Field 13 is reserved for the retired style switch.
             if (legacy) return fx;
-            fx.Sigil = Read(14,0,0,3);
+            fx.Sigil = Read(14,0,0,extended ? 12 : 3);
             fx.SigilSize = Read(15,100,65,155);
             fx.SigilOpacity = Read(16,60,10,100);
-            int cursor = 17;
-            foreach (var paint in fx.Paint) {
+            if (parts.Length > 52) {
+                int form = Read(52,0,0,int.MaxValue);
+                if (form <= (int)(extended ? AstralForm.Plume : AstralForm.Blossom)) fx.Form=(AstralForm)form;
+            }
+            if (extended) {
+                fx.Inner = Read(53,0,0,12); fx.InnerSize = Read(54,60,30,90); fx.InnerOpacity = Read(55,70,10,100);
+                fx.Ground = Read(56,0,0,12); fx.GroundSize = Read(57,100,50,180); fx.GroundOpacity = Read(58,75,10,100);
+                fx.Steps = Read(59,0,0,4); fx.Strike = Read(60,0,0,4);
+                fx.IdleScreen = Read(61,0,0,5); fx.StrikeScreen = Read(62,0,0,5);
+                fx.HurtScreen = Read(63,0,0,5); fx.FastScreen = Read(64,0,0,5);
+                fx.ScreenOpacity = Read(65,52,5,100);
+            }
+            for (int slot=0;slot<(extended ? fx.Paint.Length : 5);slot++) {
+                var paint = fx.Paint[slot];
+                int cursor = slot < 5 ? 17 + 7*slot : 66 + 7*(slot-5);
                 if (parts.Length < cursor+7) break;
                 paint.Style = Read(cursor++,-1,-1,7);
                 int speed = Read(cursor++,-1,-1,200);
@@ -197,10 +244,6 @@ namespace StarColor
                 int[] colors = new int[4];
                 for (int i=0; i<4; i++) colors[i] = Read(cursor++,-1,-1,0xffffff);
                 if (Array.IndexOf(colors,-1) < 0) paint.Colors = colors;
-            }
-            if (cursor == 17 + fx.Paint.Length*7 && parts.Length > cursor) {
-                int form = Read(cursor,0,0,int.MaxValue);
-                if (form <= (int)AstralForm.Blossom) fx.Form = (AstralForm)form;
             }
             return fx;
         }

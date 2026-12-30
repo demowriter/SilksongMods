@@ -5,7 +5,8 @@ namespace StarColor
 {
     public sealed partial class Plugin
     {
-        int fxSubTab; // Split, attachments, individual materials, background sigils
+        int fxSubTab, fxRing;
+        Color[] splitPixels;
 
         Texture2D[] _patternIcons;
         Texture2D _splitPreviewTex;
@@ -14,24 +15,19 @@ namespace StarColor
         static readonly string[] SplitModesZh = { "关闭", "线性", "波浪", "内外核", "条带", "四象限", "菱格", "锯齿", "墨渍" };
         static readonly string[] SplitModesEn = { "Off", "Linear", "Wave", "Radial", "Band", "Cross", "Diamond", "Zigzag", "Blotch" };
 
-        static readonly string[] ComboTitlesZh = { "星渊", "日蚀圣裁", "霜雷天罚", "冥海挽歌", "绯樱神祭" };
-        static readonly string[] ComboTitlesEn = { "Astral", "Eclipse", "Tempest", "Undertow", "Rose Rite" };
-        static readonly string[] ComboHintsZh = { "一键显现", "金冕 · 赤焰", "冰刃 · 双轨", "幽潮 · 棘环", "蝶翼 · 飞花" };
-        static readonly string[] ComboHintsEn = { "Equip set", "Solar fire", "Twin orbits", "Tidal veil", "Petal dance" };
-        static readonly string[] FormsZh = { "星渊", "日蚀", "霜雷", "冥海", "绯樱" };
-        static readonly string[] FormsEn = { "Astral", "Solar", "Storm", "Tide", "Rose" };
-        static readonly int[] ComboAccents = { 0x7ce5e0, 0xffc36d, 0x80dfff, 0x70ebc8, 0xffa4c9 };
-
-        static readonly string[] AstralTitlesZh = { "幻光六翼", "古神光环", "深渊神眼", "星河裂隙", "背景阵纹" };
-        static readonly string[] AstralTitlesEn = { "Six Wings", "Crown", "Oracle Eye", "Astral Rift", "Sigil" };
-        static readonly string[] AstralHintsZh = { "跳跃展翼", "星环公转", "蓄力开眼", "沿轨消散" };
-        static readonly string[] AstralHintsEn = { "Unfurl", "Orbit", "Awaken", "Fade" };
-
-        static readonly string[] ParticleTitlesZh = { "液体滴落", "火焰燃烧", "雷电弧光", "霜雪冰屑", "星羽花瓣", "流光残影" };
-        static readonly string[] ParticleTitlesEn = { "Liquid Drip", "Flames", "Lightning", "Frost", "Star Petals", "Afterimage" };
-        static readonly string[] ParticleHintsZh = { "轮廓渗出 · 落地微涟漪", "周身升腾 · 炽焰火星", "高频跳跃 · 细碎电弧", "缓慢飘落 · 六角冰晶", "随风翻飞 · 光羽花瓣", "高速冲刺 · 幻影残像" };
-        static readonly string[] ParticleHintsEn = { "Drips · Floor ripples", "Rising embers", "Snappy arcs", "Ice crystals", "Glowing petals", "Motion ghosts" };
-        static readonly int[] ParticleBits = { FxConfig.AuraDrip, FxConfig.AuraFlame, FxConfig.AuraLightning, FxConfig.AuraFrost, FxConfig.AuraPetals, FxConfig.AuraAfterimage };
+        static readonly string[] ComboTitlesZh = { "星渊", "日蚀圣裁", "霜雷天罚", "冥海挽歌", "绯樱神祭", "月魄蝶梦", "烬狱龙骨", "天衡圣轮", "幽冥魂幡", "虹羽天演" };
+        static readonly string[] ComboTitlesEn = { "Astral", "Eclipse", "Tempest", "Undertow", "Rose Rite", "Luna", "Hellwyrm", "Chronos", "Wraith", "Prism" };
+        static readonly string[] FormsZh = { "星渊", "日蚀", "霜雷", "冥海", "绯樱", "月魄", "龙骨", "天衡", "魂幡", "虹羽" };
+        static readonly string[] FormsEn = { "Astral", "Solar", "Storm", "Tide", "Rose", "Luna", "Wyrm", "Chronos", "Wraith", "Plume" };
+        static readonly int[] ComboAccents = { 0x7ce5e0, 0xffc36d, 0x80dfff, 0x70ebc8, 0xffa4c9, 0xb7afff, 0xff8650, 0xffda95, 0x78ffcb, 0xffb7ee };
+        static readonly string[] FxTabsZh = { "分块", "装扮", "部件细调", "阵纹", "行动", "全屏" };
+        static readonly string[] FxTabsEn = { "Split", "Outfit", "Details", "Sigils", "Actions", "Screen" };
+        static readonly string[] AstralTitlesZh = { "六翼", "光环", "神眼", "拖尾", "外环", "内环", "脚环", "移动", "攻击", "全屏" };
+        static readonly string[] AstralTitlesEn = { "Wings", "Halo", "Eye", "Trail", "Outer", "Inner", "Floor", "Move", "Hit", "Veil" };
+        static readonly string[] ParticleTitlesZh = { "墨滴", "焰烬", "雷弧", "霜雪", "星瓣", "残影" };
+        static readonly string[] ParticleTitlesEn = { "Drips", "Flame", "Bolts", "Frost", "Petals", "Echo" };
+        static readonly int[] Ratios = { -26, -16, 0, 16, 26 };
+        static readonly string[] RatioLabels = { "2:8", "3:7", "5:5", "7:3", "8:2" };
 
         void EnsureFxUiAssets()
         {
@@ -40,6 +36,7 @@ namespace StarColor
             for (int m = 0; m < 9; m++)
                 _patternIcons[m] = RenderPatternIconTex(m);
 
+            splitPixels = new Color[96*96];
             _splitPreviewTex = new Texture2D(96, 96, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             _splitPreviewHash = int.MinValue;
         }
@@ -51,6 +48,7 @@ namespace StarColor
                 for (int i = 0; i < _patternIcons.Length; i++) if (_patternIcons[i]) Destroy(_patternIcons[i]);
                 _patternIcons = null;
             }
+            splitPixels = null;
             if (_splitPreviewTex) { Destroy(_splitPreviewTex); _splitPreviewTex = null; }
             _splitPreviewHash = int.MinValue;
         }
@@ -152,7 +150,7 @@ namespace StarColor
             _splitPreviewHash = hash;
 
             const int s = 96;
-            var px = new Color[s * s];
+            var px = splitPixels;
             Color cAShade = RGB(aShade), cACore = RGB(aCore), cALight = RGB(aLight);
             Color cBShade = RGB(zb[0]), cBCore = RGB(zb[1]), cBLight = RGB(zb[2]);
             Color cSeam = Color.Lerp(cALight, RGB(zb[3]), 0.5f);
@@ -212,94 +210,97 @@ namespace StarColor
                      ComboTitlesEn[(int)form] + " equipped. Edit pieces in Details."));
         }
 
-        static int CountBits(int mask)
+        // The two small preview atlases contain outfit and sigil tiles. Inset UVs by
+        // half a texel so adjacent cells cannot bleed into a scaled-down button.
+        bool ArtButton(Rect r, string name, int index, bool sigil, bool selected)
         {
-            int c = 0;
-            while (mask != 0) { c += mask & 1; mask >>= 1; }
-            return c;
+            bool modern=index>=(sigil?4:5);
+            int cell=sigil ? (modern?index+1:index+5) : (modern?index-5:index);
+            int n=modern?4:3;
+            bool hot=Hover(r);
+            Color accent=sigil?Accent:RGB(ComboAccents[index]);
+            Box(r.x,r.y,r.width,r.height,7,selected?Focused:hot?Panel:Night);
+            if(Event.current.type==EventType.Repaint) {
+                var art=AstralArt.Preview(modern);
+                var uv=new Rect((cell%n+.5f/112)/n, (n-1-cell/n+.5f/96)/n, (1-1f/112)/n, (1-1f/96)/n);
+                float w=Mathf.Min(r.width-4,(r.height-4)*112/96);
+                float h=w*96/112;
+                var old=GUI.color;
+                GUI.color=new Color(1,1,1,selected?.91f:hot?.79f:.57f);
+                GUI.DrawTextureWithTexCoords(new Rect(r.center.x-w/2,r.center.y-h/2,w,h),art,uv);
+                GUI.color=old;
+            }
+            Box(r.x,r.y,r.width,r.height,7,selected||hot?accent:Edge,selected?1.5f:1);
+            float y=r.center.y-12;
+            Box(r.x+2,y+1,r.width-4,23,5,new Color(.02f,.025f,.08f,.53f));
+            Text(r.x+1,y+1,r.width,24,name,13,Color.black,true,true);
+            Text(r.x,y,r.width,24,name,13,selected?accent:Color.white,true,true);
+            if(!sigil) Strip(r.center.x-23,r.yMax-5,46,4,Palette.Presets[AstralPresets.Card(index)],0);
+            return Click(r);
         }
 
         void DrawFxSidebar()
         {
-            var fx = state.Fx;
-            Text(18, 60, 156, 26, L("主题组合", "Combos"), 15, Ink, false, true);
-            for (int i = 0; i < ComboTitlesZh.Length; i++)
-            {
-                int y = i == 0 ? 90 : 152 + (i-1)*64;
-                var r = new Rect(14, y, 156, i == 0 ? 54 : 58);
-                bool hot = Hover(r);
-                Color accent = RGB(ComboAccents[i]);
-                Box(r.x, y, r.width, r.height, 8, i == 0 ? new Color32(35,35,73,255) : new Color32(8,12,26,255));
-                if (Event.current.type == EventType.Repaint) {
-                    if (i == 0)
-                        GUI.DrawTextureWithTexCoords(new Rect(22,102,54,29),
-                            AstralArt.Preview(FxConfig.AuraTrail), new Rect(0,.482f,1,.518f));
-                    else {
-                        int cell = i-1;
-                        GUI.DrawTextureWithTexCoords(new Rect(17,y+3,65,52),AstralArt.PresetPreview(),
-                            new Rect((cell%2)*.5f,(1-cell/2)*.5f,.5f,.5f));
-                    }
-                }
-                if (hot) Box(r.x, y, r.width, r.height, 8, new Color(1,1,1,.07f));
-                Box(r.x, y, r.width, r.height, 8, hot ? accent : Color.Lerp(Stroke,accent,.35f), hot ? 1.5f : 1f);
-                Text(84, y+6, 84, 23, (en ? ComboTitlesEn : ComboTitlesZh)[i], 14, Ink, false, true);
-                Text(84, y+29, 84, 20, (en ? ComboHintsEn : ComboHintsZh)[i], 12, accent);
-                if (Click(r)) { ApplyComboPreset((AstralForm)i); return; }
+            var fx=state.Fx;
+            Text(14,62,76,30,L("一键装配","Outfits"),13,Ink,true,true);
+            if(Button(96,62,74,30,L("重置特效","Reset FX"),false,true,13)) {
+                fx.Reset(); fxCue=0; fxRing=0;
+                ResetEditor(); Changed();
+                Notify(L("已重置分块和特效","Split and effects reset"));
             }
-
-            // Clean divider + status readout
-            Fill(18, 410, 148, 1, Stroke);
-            string splitStr = fx.SplitMode == 0
-                ? L("分块  ·  未开启", "Split  ·  Off")
-                : L("分块  ·  ", "Split  ·  ") + (en ? SplitModesEn : SplitModesZh)[fx.SplitMode];
-            int auraCount = CountBits(fx.AuraMask);
-            string auraStr = auraCount == 0
-                ? L("装扮  ·  未开启", "Aura   ·  Off")
-                : L($"装扮  ·  已开 {auraCount} 项", $"Aura   ·  {auraCount} on");
-            Text(18, 413, 152, 20, splitStr, 12, fx.SplitMode != 0 ? Lilac : Muted, false, fx.SplitMode != 0);
-            Text(18, 434, 152, 20, auraStr, 12, auraCount > 0 ? Accent : Muted, false, auraCount > 0);
-
-            if (Button(14, 460, 156, 34, L("重置分块与特效", "Reset all FX"), false, true, 13))
-            {
-                fx.Reset();
-                fxCue = 0;
-                ResetEditor();
-                Changed();
-                Notify(L("已重置全部分块与附加特效", "Reset all Split & Aura FX"));
-                return;
+            for(int i=0;i<ComboTitlesZh.Length;i++) {
+                var r=new Rect(14+81*(i/5),99+81*(i%5),75,76);
+                if(ArtButton(r,(en?ComboTitlesEn:ComboTitlesZh)[i],i,false,fx.AuraMask!=0 && (int)fx.Form==i)) {
+                    ApplyComboPreset((AstralForm)i);
+                    return;
+                }
             }
         }
 
         void DrawFxTab()
         {
-            EnsureFxUiAssets();
-            Fill(179, 65, 1, 462, Stroke);
+            Fill(179,65,1,431,Stroke);
             DrawFxSidebar();
-
-            var fx = state.Fx;
-
-            int active = CountBits(fx.AuraMask & ~FxConfig.AuraSigil);
-            for(int i=0;i<4;i++) {
-                string label = i==0 ? L("分块渲染","Split") : i==1 ?
-                    L("特效与装扮","Aura & Wings") + (active>0 ? $" · {active}" : "") :
-                    i==2 ? L("部件细调","Details") : L("背景阵纹","Sigils");
-                if(Choice(X,62,Width,4,i,label,fxSubTab==i,true,true)) {
+            var fx=state.Fx;
+            var tabs=en?FxTabsEn:FxTabsZh;
+            for(int i=0;i<tabs.Length;i++) {
+                if(Choice(X,62,Width,tabs.Length,i,tabs[i],fxSubTab==i,true,true)) {
                     if(i!=2)fxCue=0;
-                    fxSubTab=i;
-                    ResetEditor();
+                    fxSubTab=i; ResetEditor();
                 }
             }
+            string tip;
             switch(fxSubTab) {
-                case 0: DrawSplitSubTab(fx); break;
-                case 1: DrawAuraSubTab(fx); break;
-                case 2: DrawPieceTab(fx); break;
-                case 3: DrawSigilTab(fx); break;
+                case 0:
+                    EnsureFxUiAssets();
+                    DrawSplitSubTab(fx);
+                    tip=fx.SplitApplyMoves && (state.Current[12]&2)==0
+                        ? L("请先在配置开关中开启「同步招式」。","Enable Recolor attacks in Options to split attacks.")
+                        : L("拖动色球旋转分块，锁屏后转身不交换左右。","Drag the orb to rotate. Lock holds the split when turning.");
+                    break;
+                case 1:
+                    DrawAuraSubTab(fx);
+                    tip=L("左侧装配整套，右侧切换形态保留配色、阵纹与粒子。","Equip an outfit on the left. Changing form on the right keeps colors, sigils and particles.");
+                    break;
+                case 2:
+                    DrawPieceTab(fx);
+                    tip=L("颜色和材质可分别跟随角色，收起时自动保存。","Colors and surfaces can follow the hero independently. Close to save.");
+                    break;
+                case 3:
+                    DrawSigilTab(fx);
+                    tip=fxRing==2?L("脚环随起跳隐去，落地时扩散。","The floor ring fades in the air and expands on landing."):
+                        L("内环大小相对于外环，三个阵纹可独立开启和调色。","Inner size is relative to the outer ring. Each ring has its own switch and colors.");
+                    break;
+                case 4:
+                    DrawActionTab(fx);
+                    tip=L("移动按距离洒落粒子，普攻和丝技触发爆发，重击增强。","Movement emits by distance. Attacks and Silk Skills emit bursts. Heavy hits amplify them.");
+                    break;
+                default:
+                    DrawScreenTab(fx);
+                    tip=L("同一时间只显示一层，优先顺序为受伤、攻击、高速、常态。","One overlay at a time. Priority runs from damage to attack, speed and idle.");
+                    break;
             }
-            Footer(AuraEffects.AstralFailed ? L("装扮加载失败，可关闭所有装扮后重试。", "Turn off all FX to retry.") :
-                fxSubTab==0 ? L("拖动左侧预览球可直接旋转角度，分块随角色身姿变化。", "Drag the orb to rotate the split angle.") :
-                fxSubTab==1 ? L("切换形态只改变翼形和光环运动，保留当前配色、阵纹和粒子。", "Forms change wing and halo motion while keeping colors, sigils and particles.") :
-                fxSubTab==2 ? L("编辑色值会独立保存当前部件的配色。颜色和材质均可单独跟随角色。", "Colors and surfaces can follow the hero independently. Close to save.") :
-                L("阵纹可单独开启。启用动作联动后，蓄力收拢，重击向外扩散。", "Sigils can work alone. Action response contracts on charge and expands on release."));
+            Footer(AuraEffects.AstralFailed ? L("装扮加载失败，可重置特效后重试。","Reset FX to retry loading attachments.") : tip);
         }
 
         void DrawSplitSubTab(FxConfig fx)
@@ -318,13 +319,15 @@ namespace StarColor
                 if (dx * dx + dy * dy > 0.01f)
                 {
                     int newAng = (Mathf.RoundToInt(Mathf.Atan2(dy, dx) * Mathf.Rad2Deg) + 360) % 360;
-                    if (fx.SplitMode == 0) fx.SplitMode = FxConfig.SplitLinear;
-                    if (newAng != fx.SplitAngle) { fx.SplitAngle = newAng; Changed(); }
+                    if (newAng != fx.SplitAngle || fx.SplitMode == 0) {
+                        if (fx.SplitMode == 0) fx.SplitMode = FxConfig.SplitLinear;
+                        fx.SplitAngle = newAng; Changed();
+                    }
                 }
             }
-            Text(X, 212, 126, 22, fx.SplitMode == 0 ? L("点击形态开启", "Pick a pattern") : $"{fx.SplitAngle}°  ·  {L("拖动旋转", "Drag")}", 11, Muted, true);
+            Text(X, 212, 126, 22, fx.SplitMode == 0 ? L("点击形态开启", "Pick a pattern") : $"{fx.SplitAngle}°  ·  {L("拖动旋转", "Drag")}", 13, Muted, true);
 
-            // 9 visual pattern tiles (3 rows x 3 cols? Better: 2 rows: 5 + 4 right beside preview orb -> 402px wide!)
+            // Keep all nine patterns visible alongside the orb.
             int gx = X + 136, gw = Width - 136; // 402px
             for (int m = 0; m < 9; m++)
             {
@@ -340,26 +343,24 @@ namespace StarColor
                 if (sel) Box(tx, ty, tw, 67, 8, Lilac, 1.3f);
                 if (Event.current.type == EventType.Repaint && _patternIcons[m])
                     GUI.DrawTexture(new Rect(tx + (tw - 30f) * 0.5f, ty + 7, 30, 30), _patternIcons[m]);
-                Text(tx, ty + 40, tw, 22, (en ? SplitModesEn : SplitModesZh)[m], 12, sel ? Lilac : Ink, true, sel);
+                Text(tx, ty + 40, tw, 22, (en ? SplitModesEn : SplitModesZh)[m], 13, sel ? Lilac : Ink, true, sel);
                 if (Click(r)) { fx.SplitMode = m; Changed(); }
             }
 
             // ── Direction + Non-equal Ratio Quick Bar ──
-            if (Button(X, 250, 56, 26, L("左右", "L/R"), fx.SplitMode != 0 && fx.SplitAngle == 0, true, 12))
+            if (Button(X, 250, 56, 26, L("左右", "L/R"), fx.SplitMode != 0 && fx.SplitAngle == 0, true, 13))
             { if (fx.SplitMode == 0) fx.SplitMode = FxConfig.SplitLinear; fx.SplitAngle = 0; Changed(); }
-            if (Button(X + 61, 250, 56, 26, L("上下", "U/D"), fx.SplitMode != 0 && fx.SplitAngle == 90, true, 12))
+            if (Button(X + 61, 250, 56, 26, L("上下", "U/D"), fx.SplitMode != 0 && fx.SplitAngle == 90, true, 13))
             { if (fx.SplitMode == 0) fx.SplitMode = FxConfig.SplitLinear; fx.SplitAngle = 90; Changed(); }
-            if (Button(X + 122, 250, 56, 26, L("斜切", "45°"), fx.SplitMode != 0 && fx.SplitAngle == 45, true, 12))
+            if (Button(X + 122, 250, 56, 26, L("斜切", "45°"), fx.SplitMode != 0 && fx.SplitAngle == 45, true, 13))
             { if (fx.SplitMode == 0) fx.SplitMode = FxConfig.SplitLinear; fx.SplitAngle = 45; Changed(); }
 
-            int[] ratios = { -26, -16, 0, 16, 26 };
-            string[] ratioLbl = { "2:8", "3:7", "5:5", "7:3", "8:2" };
-            for (int i = 0; i < ratios.Length; i++)
+            for (int i = 0; i < Ratios.Length; i++)
             {
-                if (Button(X + 188 + i * 48, 250, 44, 26, ratioLbl[i], fx.SplitOffset == ratios[i], true, 12))
+                if (Button(X + 188 + i * 48, 250, 44, 26, RatioLabels[i], fx.SplitOffset == Ratios[i], true, 13))
                 {
                     if (fx.SplitMode == 0) fx.SplitMode = FxConfig.SplitLinear;
-                    fx.SplitOffset = ratios[i]; Changed();
+                    fx.SplitOffset = Ratios[i]; Changed();
                 }
             }
             if (Toggle(X + 448, 247, fx.SplitWorldLock, L("锁屏", "Lock"))) { fx.SplitWorldLock = !fx.SplitWorldLock; Changed(); }
@@ -375,8 +376,8 @@ namespace StarColor
             }
 
             // ── Zone B Color Swatch Cards + Apply Moves toggle on section header ──
-            Text(X, 348, 260, 22, L("副区色板（区 A 使用主色板）", "Zone B palette"), 14, Ink, false, true);
-            Text(X + 360, 348, 126, 22, L("招式同步分块", "Split attacks"), 12, Muted, false);
+            Text(X, 348, 260, 22, L("副区色板（区 A 使用主色板）", "Zone B palette"), 13, Ink, false, true);
+            Text(X + 360, 348, 126, 22, L("招式同步分块", "Split attacks"), 13, Muted, false);
             if (Toggle(X + 496, 343, fx.SplitApplyMoves)) { fx.SplitApplyMoves = !fx.SplitApplyMoves; Changed(); }
 
             float chipStep = (Width + 6f) / 8f;
@@ -391,7 +392,7 @@ namespace StarColor
                 var sw = FxConfig.ZoneBSwatches[k];
                 Box(cx + 5, 381, cw - 10, 26, 5, RGB(sw[1]));
                 Fill(cx + 5, 402, cw - 10, 5, RGB(sw[2]));
-                Text(cx, 410, cw, 22, (en ? FxConfig.ZoneBNamesEn : FxConfig.ZoneBNamesZh)[k], 12, sel ? Accent : Ink, true, sel);
+                Text(cx, 410, cw, 22, (en ? FxConfig.ZoneBNamesEn : FxConfig.ZoneBNamesZh)[k], 13, sel ? Accent : Ink, true, sel);
                 if (Click(r))
                 {
                     fx.ApplyZoneBPreset(k);
@@ -411,92 +412,39 @@ namespace StarColor
 
         void DrawAuraSubTab(FxConfig fx)
         {
-            int heroOff = Palette.ReadAt(state.Current, Palette.Hero);
-            Color tintA = RGB(state.Current[heroOff + 3]);
-            Color tintB = fx.SplitMode != 0 ? RGB(fx.CurrentZoneB[2]) : tintA;
-
-            Text(X,94,45,30,L("形态","Form"),13,Ink,false,true);
-            for (int i=0; i<FormsZh.Length; i++) {
-                if (Choice(X+45,94,364,FormsZh.Length,i,(en ? FormsEn : FormsZh)[i],(int)fx.Form==i)) {
-                    fx.Form = (AstralForm)i;
-                    Changed();
+            var forms=en?FormsEn:FormsZh;
+            var emitters=en?ParticleTitlesEn:ParticleTitlesZh;
+            for(int row=0;row<5;row++) {
+                int y=106+row*52;
+                string label=row==0?L("星渊","Astral"):row==1?L("万象","Celestial"):row==2?L("部件","Pieces"):
+                    row==3?L("扩展","Extras"):L("粒子","Particles");
+                Text(X,y,69,36,label,13,Muted);
+                int cols=row==4?6:5;
+                for(int col=0;col<cols;col++) {
+                    int i=(row%2)*5+col;
+                    int bit=row==4?1<<col:FxConfig.Pieces[i];
+                    bool on=row<2?(int)fx.Form==i:(fx.AuraMask&bit)!=0;
+                    string title=row<2?forms[i]:row==4?emitters[col]:PieceName(i);
+                    float step=(Width-62f)/cols;
+                    if(!Button(X+68+col*step,y,step-6,36,title,on,true,13))continue;
+                    if(row<2) { fx.Form=(AstralForm)i; Changed(); }
+                    else {
+                        if(row!=4)fxPiece=i;
+                        TogglePiece(fx,bit);
+                    }
                 }
             }
-            if(Button(Right-120,96,120,26,L("分别调色","Edit pieces"),false,true,13)) {
-                EditPiece(fxPiece); return;
+            Box(X,369,Width,125,9,Slate);
+            int intensity=Slider(24,X+14,386,246,L("强度","Rate"),fx.AuraIntensity,20,200,Accent);
+            int scale=Slider(25,X+278,386,246,L("大小","Size"),fx.AuraScale,50,200,Accent);
+            if(intensity!=fx.AuraIntensity || scale!=fx.AuraScale) {
+                fx.AuraIntensity=intensity; fx.AuraScale=scale; Changed();
             }
-            for(int i=0;i<4;i++) {
-                int bit=FxConfig.Pieces[i];
-                bool on=(fx.AuraMask & bit)!=0;
-                var r=new Rect(X+i*136,128,130,72);
-                Box(r.x,r.y,r.width,r.height,8,on?Focused:Hover(r)?Stroke:Slate);
-                if(on) Box(r.x,r.y,r.width,r.height,8,Accent,1.3f);
-                Box(r.x+6,r.y+15,42,42,7,Night);
-                if(Event.current.type==EventType.Repaint) {
-                    var tex=AstralArt.Preview(i==2?FxConfig.AuraTrail:bit);
-                    Color previous=GUI.color;
-                    GUI.color=new Color(1,1,1,on?1:.62f);
-                    if(i>=2) GUI.DrawTextureWithTexCoords(new Rect(r.x+7,r.y+25,40,21),tex,
-                        i==2?new Rect(0,.482f,1,.518f):new Rect(0,.08f,1,.36f));
-                    else GUI.DrawTexture(new Rect(r.x+8,r.y+17,38,38),tex,ScaleMode.ScaleToFit);
-                    GUI.color=previous;
-                }
-                Text(r.x+54,r.y+11,74,25,PieceName(i),13,on?Accent:Ink,false,true);
-                Text(r.x+54,r.y+36,72,22,(en?AstralHintsEn:AstralHintsZh)[i],12,Muted);
-                if(Click(r)) {
-                    fxPiece=i;
-                    TogglePiece(fx,bit);
-                }
-            }
-
-            // 2. Environmental particle emitters (3x2 icon-badged cards)
-            Text(X, 212, 300, 22, L("动态粒子特效（支持多选叠加）", "Dynamic particles (Stackable)"), 14, Ink, false, true);
-            for (int i = 0; i < 6; i++)
-            {
-                int bit = ParticleBits[i];
-                bool on = (fx.AuraMask & bit) != 0;
-                float bx = X + (i % 3) * 182;
-                float by = 238 + (i / 3) * 68;
-                var r = new Rect(bx, by, 174, 60);
-                Box(r.x, r.y, r.width, r.height, 8, on ? Focused : Hover(r) ? Stroke : Slate);
-                if (on) Box(r.x, r.y, r.width, r.height, 8, Lilac, 1.3f);
-
-                Box(r.x + 8, r.y + 10, 40, 40, 7, Night);
-                var iconTex = AstralArt.Preview(FxConfig.ParticleMask);
-                if (Event.current.type == EventType.Repaint && iconTex)
-                {
-                    Color oldC = GUI.color;
-                    Color tc = (i % 2 == 1) ? tintB : tintA;
-                    GUI.color = on ? Color.Lerp(tc, Color.white, 0.2f) : new Color(tc.r, tc.g, tc.b, 0.55f);
-                    int cell = i == 0 ? 0 : i == 1 ? 4 : i == 2 ? 8 : i == 3 ? 2 : i == 4 ? 6 : 7;
-                    GUI.DrawTextureWithTexCoords(new Rect(r.x + 12, r.y + 14, 32, 32), iconTex,
-                        new Rect((cell % 3) / 3f, (2 - cell / 3) / 3f, 1/3f, 1/3f));
-                    GUI.color = oldC;
-                }
-                Text(r.x + 54, r.y + 8, 114, 22, (en ? ParticleTitlesEn : ParticleTitlesZh)[i], 14, on ? Lilac : Ink, false, true);
-                Text(r.x + 54, r.y + 32, 114, 20, (en ? ParticleHintsEn : ParticleHintsZh)[i], 11, Muted);
-                if (Click(r))
-                {
-                    fx.AuraMask ^= bit;
-                    if (fx.AuraMask != 0) state.Enabled = true;
-                    Changed();
-                }
-            }
-
-            // 3. Clean tuning card (matches DrawOptions style)
-            Box(X, 380, Width, 114, 9, Slate);
-            int inten = Slider(24, X + 14, 394, 246, L("密度", "Rate"), fx.AuraIntensity, 20, 200, Accent);
-            int scale = Slider(25, X + 278, 394, 246, L("大小", "Size"), fx.AuraScale, 50, 200, Accent);
-            if (inten != fx.AuraIntensity || scale != fx.AuraScale)
-            {
-                fx.AuraIntensity = inten; fx.AuraScale = scale; Changed();
-            }
-
-            Fill(X + 14, 434, Width - 28, 1, Stroke);
-            Text(X + 14, 446, 450, 32, L("动作联动  ·  奔跑收翼、二段跳展翼、蓄力与施法睁眼", "Action response  ·  Run, double jump, charge and cast"), 13, Muted);
-            if (Toggle(X + Width - 56, 446, fx.AuraActionBoost))
-            {
-                fx.AuraActionBoost = !fx.AuraActionBoost; Changed();
+            Fill(X+14,427,Width-28,1,Stroke);
+            Text(X+14,442,450,32,L("动作联动  ·  奔跑收翼、二段跳展翼、蓄力睁眼、重击爆发",
+                 "Motion response  ·  Run, double jump, charge and heavy attacks"),13,Muted);
+            if(Toggle(Right-56,442,fx.AuraActionBoost)) {
+                fx.AuraActionBoost=!fx.AuraActionBoost; Changed();
             }
         }
     }

@@ -1,3 +1,11 @@
+## 1.3.0
+
+- Added five outfits with their own artwork and motion. Luna, Hellwyrm, Chronos, Wraith and Prism join the original five in a two-column picker.
+- Layer three independent rings with 13 designs each. The floor ring expands on landing.
+- Choose separate movement and attack particles, and set edge effects for idle, speed, attacks and damage. Only one screen effect draws at a time.
+- Edit ten pieces independently in the bilingual F9 panel. Existing profiles, outfit settings and crest links carry over.
+- Added a cursor fallback for Mono installations that cannot decode the Unity assembly path.
+
 ## 1.2.4
 
 - Reworked the four Split/FX outfits as Eclipse, Tempest, Undertow and Rose Rite. Each has a distinct silhouette, particle motion, sigil and five independently editable finishes.

@@ -5,7 +5,8 @@ param(
     [switch]$Nexus,
     [switch]$Thunderstore,
     [switch]$RebuildShader,
-    [switch]$Test
+    [switch]$Test,
+    [string]$OutputDir
 )
 $ErrorActionPreference='Stop'
 $root=$PSScriptRoot
@@ -40,7 +41,7 @@ if ($RebuildShader -or
 if ($LASTEXITCODE -ne 0) {throw 'StarColor compilation failed'}
 $dll="$root\bin\Release\netstandard2.1\StarColor.dll"
 $version=[Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString(3)
-$dest="$root\dist"
+$dest=if ($OutputDir) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir) } else { "$root\dist" }
 [void][IO.Directory]::CreateDirectory($dest)
 Copy-Item -LiteralPath $dll -Destination "$dest\StarColor.dll" -Force
 $manual="$root\packaging\README.md"

@@ -19,9 +19,11 @@ SamplerState nearestStop : register(s0);
 float4 atStop(float n,float y){return stops.SampleLevel(nearestStop,float2((n+.5)/16.,y),0);}
 Varying vsMain(float4 position : POSITION, float4 vertexColor : COLOR0, float2 uv : TEXCOORD0){
     Varying v;
-    float row=(clamp(round(position.z*2000.),0.,5.)+.5)/6.;
+    float layer=clamp(round(position.z*2000.),0.,10.);
+    float row=(layer+.5)/11.;
     float4 world=mul(model,float4(position.xy,0.,1.));
-    v.pos=mul(vp,world);
+    // D3D11 clip space, no Vulkan Y inversion. Last row is the screen veil.
+    v.pos=layer==10. ? float4(position.xy,1.,1.) : mul(vp,world);
     v.data=vertexColor;
     v.uv=uv;
     float4 a=atStop(0,row), b=atStop(1,row), c=atStop(2,row), d=atStop(3,row);
@@ -34,7 +36,7 @@ Varying vsMain(float4 position : POSITION, float4 vertexColor : COLOR0, float2 u
     return v;
 }
 #else
-cbuffer PassInfo : register(b0) {float role : packoffset(c5.x); float life : packoffset(c5.y);}
+cbuffer PassInfo : register(b0) {float passRole : packoffset(c5.x); float life : packoffset(c5.y);}
 Texture2D<float4> atlas : register(t0);
 Texture2D<float4> flow : register(t1);
 SamplerState atlasSampler : register(s0);
@@ -67,7 +69,36 @@ float filaments(float style,float2 q,float t,float4 field,float dust) {
     if(style==7.)return pow(saturate(.5+.5*cos(28.*length(q-.5)-t*3.5+field.r)),5.)*.82;
     return saturate(dust*1.2+field.b*1.7);
 }
+float4 border(Varying v,float2 p,float t,float style) {
+    float2 q=p-.5;
+    float edge=max(abs(q.x),abs(q.y));
+    if (edge<=.21) return float4(0.,0.,0.,0.);
+    float mode=round(v.data.b*255.);
+    float4 field=flow.Sample(flowSampler,p*float2(2.,1.2)+float2(.033,-.14)*t);
+    float2 ripple=field.rg-float2(.38,.24);
+    float2 weight=4.*p*(1.-p);
+    if (mode==1.) p+=weight*q*.14*sin(t*2.1);
+    if (mode==2.) p+=weight*(.077*ripple+.038*sin(p.yx*9.+float2(1.,-1.4)*t));
+    if (mode==3.) p+=weight*(.038*sin(p.yx*12.-3.*t+field.r*1.3)+.027*ripple);
+    if (mode==4.) p+=weight*q*(v.data.g*.23-.075)+weight*ripple*.016;
+    if (mode==5.) p+=weight*(float2(q.x*(.12+.12*field.r),.022*ripple.y)+.021*sin(p.yx*9.-t*8.));
+    // One large idle panel and four independent paintings in one page.
+    float2 dims=mode==1.?float2(1024.,448.):float2(512.,288.);
+    float2 start=mode==1.?float2(0.,576.):float2(fmod(mode-2.,2.)*512.,mode<4.?288.:0.);
+    float2 uv=(start+.5+saturate(p)*(dims-1.))/1024.;
+    float4 src=atlas.Sample(atlasSampler,uv);
+    if (src.a<.004) return float4(0.,0.,0.,0.);
+    float n=dot(src.rgb,float3(.26,.48,.26));
+    float3 ink=lerp(v.shade.rgb,v.core.rgb,smoothstep(.04,.54,n));
+    ink=lerp(ink,v.light.rgb,smoothstep(.38,.87,n));
+    ink=lerp(ink,v.glint.rgb,smoothstep(.8,1.,n));
+    float ember=filaments(style,p,t,field,field.b);
+    float a=src.a*v.data.a*smoothstep(.21,.34,edge)*(mode==1.?(.73+.27*sin(2.1*t)) : 1.);
+    return float4((lerp(ink,src.rgb,.1)+.62*v.light.a*ember*v.light.rgb)*a,a*.72);
+}
 float4 psMain(Varying v) : SV_Target {
+    bool modern=passRole>=10.;
+    float role=passRole-(modern?10.:0.);
     // 0 = wings, 1 = crown, 2 = eye, 3 = wake, 4 = sparks. Native blend is
     // One / OneMinusSrcAlpha. Keep depth in the dark parts even on pale maps.
     float t=v.sky.z;
@@ -81,7 +112,8 @@ float4 psMain(Varying v) : SV_Target {
     float2 drift=float2(-.103,.049)*t;
     float style=fmod(round(v.shade.a),16.);
     bool own=v.shade.a>15.;
-    float2 uv=role==7. ? frac(p*2.) : p;
+    if (role==9.) return border(v,p,t,style);
+    float2 uv=role==7. ? frac(p*(modern?3.:2.)) : p;
     float2 fieldUV=float2(uv.x,3.*uv.y)+drift;
     if(style==2. || style==4.)fieldUV=uv*float2(.71,1.83);
     if(style==1.)fieldUV=uv.yx*float2(.48,1.64)+float2(-.26*t,.044*sin(t*2.+uv.y*11.));
@@ -95,7 +127,15 @@ float4 psMain(Varying v) : SV_Target {
         p.y+=.017*(fog.r-.33)*sin(18.*p.x+5.*t)*span;
         p.x+=.021*sin(16.*p.y+2.7*t)*p.x*(1.-p.x)*4.;
     }
-    float4 src=atlas.Sample(atlasSampler,p);
+    float2 sampleUV=p;
+    if (modern) {
+        // 3 wing rows, then a 424px crown and two 600x212 eye frames.
+        if (role==1.) sampleUV=p*424./1024.;
+        if (role==2.) sampleUV=float2(424.+600.*p.x,212.+212.*(p.y-.482)/.518)/1024.;
+        if (role==8.) sampleUV=float2(424.+600.*p.x,212.*p.y)/1024.;
+        if (role==3.) sampleUV.y=.04+.92*(p.y-.096)/.331;
+    }
+    float4 src=atlas.Sample(atlasSampler,sampleUV);
     if(role==6.) {
         float ink=saturate(dot(src.rgb,float3(.26,.48,.26)));
         float3 spectral=lerp(v.core.rgb,v.light.rgb,ink);
@@ -146,7 +186,7 @@ float4 psMain(Varying v) : SV_Target {
     chromatic=lerp(chromatic,v.glint.rgb,smoothstep(.72,.98,n));
     // Keep the original silver setting and the small antique gold inlays.
     // The stained glass takes the palette, with some original nebula colour.
-    float3 color=lerp(src.rgb,chromatic,own?.97:.33+.55*veil);
+    float3 color=lerp(src.rgb,chromatic,own?(modern?.87:.97):.33+.55*veil);
     if(!own)color+=veil*src.rgb*.22;
     float coverage=src.a;
     if(role==7.) {

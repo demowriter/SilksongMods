@@ -4,7 +4,7 @@
 
 ## Installation
 
-Use the Windows x64 Mono game with Direct3D 11 and BepInEx 5. The live test used game 1.1.33502 and BepInEx 5.4.23.6. The optional Abyss Crest integration is for Muziyun's original 2.1.1 build.
+Use the Windows x64 Mono game with Direct3D 11 and BepInEx 5. This build targets game 1.1.33502 and BepInEx 5.4.23.6. The optional Abyss Crest integration is for Muziyun's original 2.1.1 build.
 
 - **Mod manager** — Install StarColor in your Silksong profile and launch the modded profile.
 - **Manual ZIP** — Close the game. Extract the Nexus archive beside the game executable. The path should be `BepInEx/plugins/StarColor/StarColor.dll`. BepInEx is a separate install.
@@ -12,11 +12,16 @@ Use the Windows x64 Mono game with Direct3D 11 and BepInEx 5. The live test used
 
 ## Try a setup
 
-**F9 → Split/FX** includes four outfits below Astral. Eclipse pairs a fiery crown with rising gold wings. Tempest combines ice blades with two crossed orbits. Undertow drapes jade fins over violet thorns. Rose Rite scatters petals from butterfly wings. Each outfit replaces your current split, piece settings and particle selection, while keeping edits to the underlying color cards. Use **Aura & Wings → Form** to change the silhouette and motion alone.
+Open **F9 → Split/FX** and pick an outfit from the two columns on the left. The first five outfits keep their original effects. Try **Luna** for butterfly wings and drifting petals, **Hellwyrm** for burning dragon wings, **Chronos** for clockwork rings, **Wraith** for a ghostly wake or **Prism** for a fan of iridescent feathers.
 
-**F9 → Split/FX → Astral → Equip set** selects the Aurora card and equips Six Wings, Crown, Oracle Eye, Astral Rift and a background sigil. This replaces the current FX combination and turns off split rendering. To keep your colors, split and particles, toggle individual pieces in **Aura & Wings**. You can layer ripples, flames, lightning, crystals, drifting petals and snapshots of your current skin. With action response on, double jump to unfold the wings or charge to open the eye. These visual settings apply across palettes and are stored locally, outside share codes and profile slots.
+Equipping a set replaces the split, attachments and effects. Your edits to the base color cards are preserved. Use **Outfit** on the right to change the shape and motion while keeping your colors. **Reset FX** clears split and outfit settings. These settings are shared across palettes and stored locally, separately from profile slots and share codes.
 
-In **Split/FX → Details**, choose Wings, Crown, Oracle Eye, Rift or Sigil. Set four colors with the picker or a preset, then select a surface, speed and glow. Each control can follow the hero separately. Idle, Charge and Impact preview only the ornament. The seal opens during charge. A confirmed charged slash contracts the pupil and sends the sigil outwards. Pick one of four patterns in **Sigils** and adjust its size and opacity.
+- **Details** gives each of the ten pieces its own four colors, surface, speed and glow. Individual settings can follow the hero. Preview idle, charge and impact without firing an attack.
+- **Sigils** lets you layer an outer ring, inner ring and floor ring. Pick any of 13 designs for each. The floor ring vanishes during jumps and expands on landing.
+- **Actions** adds movement trails and bursts for attacks and Silk Skills. Choose crystals, petals, embers, lightning or drops for each trigger.
+- **Screen** sets a separate edge effect for idle, attacks, damage and speed. Only one plays at a time, with damage taking priority. Turn off Screen to hide the effects while keeping your choices.
+
+## Edit the base palette
 
 1. Enter a save and press **F9**. The game keeps running unless you pause it first. The panel temporarily blocks character controls. Drag the title to move it.
 2. Under **Editor → Global**, choose **Aurora**. Select **Flame** on the Mix row, then drag the mix slider. Click Flame again to remove the second layer.
@@ -29,7 +34,7 @@ In **Split/FX → Details**, choose Wings, Crown, Oracle Eye, Rift or Sigil. Set
 
 - Each global preset remembers its edits. The four profile slots save independent copies. Loading or importing replaces the editor palette for that preset. Save your current edits in a slot before replacing them.
 - **Profiles → Copy code** copies one palette. **Paste code** previews it before you confirm. Exported files go to `BepInEx/config/StarColor/`. For file import, place the file at `BepInEx/config/StarColor/Import.starcolor`. Shares contain component colors, materials and options. They exclude saves, hotkeys and crest bindings.
-- **Crests** can follow the global palette, keep original colors or use a snapshot. Pin the current editor palette or copy a profile into a crest. The Editor and Options tabs preview your edits. Pin again to update a snapshot. A custom crest can be selected while equipped.
+- **Crests** can follow the global palette, keep original colors or use a snapshot. Pin the current editor palette or copy a profile into a crest. Editor, Split/FX and Options preview your edits. Pin again to update a snapshot. A custom crest can be selected while equipped.
 - Supported skins use the game's character renderer. An external mod drawing its own model, projectile or effect may need an integration. The HUD icons inherit the Silk spool until edited. Special status effects and cooldowns retain their cues.
 - With the supported **Abyss Crest** installed, eye colors and a shared binding for its three forms become available. If the crest requests the original normal-form appearance, that setting takes precedence.
 
@@ -37,11 +42,14 @@ Hotkey settings live in `BepInEx/config/local.silksong.starcolor.cfg`. Palettes 
 
 ## 中文使用说明
 
-**F9 → 分块特效** 左侧有四套主题。日蚀圣裁向上收拢金翼，霜雷天罚让双环沿冰刃交错旋转，冥海挽歌让翡翠翼尖在紫色荆棘间起伏，绯樱神祭从蝶翼洒落花瓣。点击主题会替换当前分块、部件配色、材质和粒子，保留各张基础色卡上的编辑。只想换轮廓和动作时，请用 **特效与装扮 → 形态**。
+按 **F9 → 分块特效**，左侧两列可直接装配十套主题。左列保留星渊、日蚀圣裁、霜雷天罚、冥海挽歌、绯樱神祭。右列新增月魄蝶梦、烬狱龙骨、天衡圣轮、幽冥魂幡和虹羽天演。
 
-**F9 → 分块特效 → 星渊 → 一键显现** 会选择「极光」色卡，关闭分块，换上六翼、古神光环、神眼、星河裂隙与阵纹。要保留当前配色、分块和粒子，请在「特效与装扮」中逐件开启。水滴涟漪、流焰、电弧、冰晶、花瓣和随当前皮肤变化的残影可叠加。打开动作联动后，二段跳展翼，蓄力或施法睁眼。装扮和分块设置全局共用，独立保存在本机，不随方案位或分享码切换。
+一键装配会替换当前分块、部件设置和特效，保留各张基础色卡上的编辑。只想换外形和动作，请在右侧「装扮」里选择形态。「重置特效」可清空分块和装扮设置。这些设置全局共用，单独保存在本机，不随方案位或分享码切换。
 
-**分块特效 → 部件细调** 下可分别开关和调节六翼、光环、神眼、拖尾与阵纹。点击色卡或调整暗部、主色、流光、星芒即可单独配色。颜色、动态材质、流速、辉光均可独立跟随角色。常态、蓄力和重击预览只改变装扮。待机显示星印，蓄力开眼，游戏确认释放蓄力斩时收瞳、展翼、阵纹扩散。**背景阵纹** 下可选择四种阵纹、调整大小和浓度。
+- **部件细调** 可分别调整十个部件的四色、动态材质、流速与辉光，也可单独跟随角色。常态、蓄力和重击预览只改变装扮。
+- **阵纹** 支持外环、内环和脚环叠加。每层都能从 13 种图案中任选，独立调节大小和浓度。脚环起跳时隐去，落地时扩散。
+- **行动** 可为移动和攻击分别选择星晶、花羽、焰烬、雷光或水滴。普攻和丝技触发粒子，重击时增强。
+- **全屏** 可为常态、攻击、受伤和高速移动分别选择呼吸、液态、波动、碎镜或疾流。优先显示受伤效果，同时只显示一层。关掉总开关会保留各场景的选择。
 
 Windows x64 版需要 Mono、Direct3D 11 和 BepInEx 5。使用模组管理器时，在对应配置里安装并以模组模式启动。手动安装时先退出游戏，将 Nexus 版 ZIP 解压到游戏根目录，检查 `BepInEx/plugins/StarColor/StarColor.dll`。同一配置只安装一份。
 
@@ -50,7 +58,7 @@ Windows x64 版需要 Mono、Direct3D 11 和 BepInEx 5。使用模组管理器�
 3. 点「招式」选择分组，例如普攻选霜月、冲刺选紫霆、全部丝技选鎏金。单项丝技能继续覆盖，描边也可独立设置。图标默认跟随丝轴。左下角可恢复组件跟随关系。
 4. 「配置开关」可分别控制血条和招式同步、残血流焰、满丝星光、受击脉冲。仅斗篷模式按原始色相筛选，原版红色选 0°。相近色也可能命中，灰度贴图的效果有限。
 5. 「我的方案」可保存四份完整快照，支持分享码和文件导入导出。确认导入会覆盖对应预设的编辑内容，建议先存到空位。文件导入时放到 `BepInEx/config/StarColor/Import.starcolor`。分享内容不含存档、热键和纹章绑定。
-6. 「纹章绑定」可跟随总体、保留原色、绑定当前编辑或从方案复制。编辑页与开关页预览当前编辑，退出后恢复已绑定的快照。想更新快照，需要重新绑定。再按 F9 收起并保存。
+6. 「纹章绑定」可跟随总体、保留原色、绑定当前编辑或从方案复制。组件细调、分块特效与配置开关预览当前编辑，退出后恢复已绑定的快照。想更新快照，需要重新绑定。再按 F9 收起并保存。
 
 支持沿用原角色渲染器的换肤。第三方独立模型、投射物或自行绘制的特效可能需要单独接入。安装并识别 Muziyun 的深渊纹章 2.1.1 后，额外开放眼睛配色和三形态共用的纹章绑定。若深渊常态外观设为原版，将保留该外观。
 
@@ -58,4 +66,4 @@ Windows x64 版需要 Mono、Direct3D 11 和 BepInEx 5。使用模组管理器�
 
 ## Credits
 
-Thanks to Team Cherry, the BepInEx team, the Silksong modding community and Muziyun. Abyss Crest and BepInEx are separate downloads. AI tools assisted with code, tests and documentation.
+Thanks to Team Cherry, the BepInEx team, the Silksong modding community and Muziyun. Abyss Crest and BepInEx are separate downloads. AI tools assisted with code, artwork, tests and documentation.

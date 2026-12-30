@@ -30,6 +30,7 @@ static class AstralTests
         Check(FxConfig.Parse("#FX:0,0,0,8,35,0,0,0,0,128,100,100,1,1").AuraMask==
               (FxConfig.AuraEye|FxConfig.AuraHalo), "old crown carries its eye");
         PieceTest();
+        NewOutfits();
         OutfitTest();
         fx.EquipAstral();
         Check(fx.AuraMask==(FxConfig.AstralMask|FxConfig.AuraSigil) && fx.SplitMode==0 && fx.AuraActionBoost, "astral preset");
@@ -127,11 +128,16 @@ static class AstralTests
             Check(fx.SplitMode!=0 && (patterns&(1<<fx.SplitMode))==0,"distinct split");
             patterns|=1<<fx.SplitMode;
             sigils|=1<<fx.Sigil;
-            foreach (var piece in fx.Paint)
-                Check(piece.Colors?.Length==4 && piece.Style>=0 && piece.Glow>0 && piece.Speed>0,"authored piece");
+            for(int index=0;index<fx.Paint.Length;index++) {
+                var piece=fx.Paint[index];
+                if (index < 5) Check(piece.Colors?.Length==4 && piece.Style>=0 && piece.Glow>0 && piece.Speed>0,"authored piece");
+                else Check(piece.Colors==null && piece.Style==-1 && piece.Speed==-1 && piece.Glow==-1,"classic outfit resets new layers");
+            }
             string saved=fx.Serialize();
             Check(fx.Clone().Serialize()==saved,"outfit round trip");
-            string legacy=saved.Substring(0,saved.LastIndexOf(','));
+            var fields=saved.Split(',');
+            string legacy=string.Join(",",fields,0,52);
+            Check(FxConfig.Parse(string.Join(",",fields,0,53)).Serialize()==saved,"1.2.4 profile retains form and colors");
             Check(FxConfig.Parse(legacy).Form==AstralForm.Astral &&
                   FxConfig.Parse(legacy+",99").Form==AstralForm.Astral,"legacy or unknown formation");
             fx.Paint[0].Colors[1]=0;
@@ -183,6 +189,83 @@ static class AstralTests
         Console.WriteLine("PASS four outfits, independent colors, legacy saves, 30/60/120/240 Hz and no per-frame allocations");
     }
 
+    static void NewOutfits() {
+        var state=new Palette();
+        int[] ids={0,4,9,8,13};
+        for (int i=5;i<10;i++) {
+            AstralPresets.Equip(state,(AstralForm)i);
+            var outfit=state.Fx;
+            string saved=outfit.Serialize();
+            Check(outfit.ScreenEnabled && (outfit.AuraMask&0xffc0)==0xffc0 && state.Current[0]==ids[i-5],"complete second collection");
+            Check(saved.Split(',').Length==101 && outfit.Clone().Serialize()==saved,"new profile round trip");
+            Check(FxConfig.Parse(saved.Substring(0,saved.LastIndexOf(','))).AuraMask==0,"partial extension cannot activate legacy attachments");
+            foreach (var paint in outfit.Paint) Check(paint.Colors?.Length==4 && paint.Style>=0,"all ten paints authored");
+            int key=outfit.LayerKey;
+            outfit.Paint[7].Colors[0]=0;
+            Check(outfit.Paint[3].Colors[0]!=0 && outfit.LayerKey==key,"editing a color is independent and preserves live meshes");
+            outfit.Inner=0;
+            Check(key!=outfit.LayerKey,"mixed atlas rebinds in place");
+            key=outfit.LayerKey;
+            outfit.Form=AstralForm.Astral;
+            Check(key!=outfit.LayerKey,"new art changes binding even without changing mask");
+            key=outfit.LayerKey;
+            outfit.IdleScreen=outfit.HurtScreen=outfit.FastScreen=outfit.StrikeScreen=0;
+            Check(!outfit.ScreenEnabled && key!=outfit.LayerKey,"empty veil unloads its texture");
+            AstralPresets.Equip(state,(AstralForm)i);
+            Check(outfit.Serialize()==saved,"re-equip restores all fields");
+        }
+        AstralPresets.Equip(state,AstralForm.Astral);
+        var old=new FxConfig(); old.EquipAstral();
+        Check(state.Fx.Serialize()==old.Serialize(),"classic preset clears extra layers");
+        for(int i=5;i<=9;i++) foreach (int fps in new[]{30,60,120,240}) {
+            float dt=1f/fps;
+            var fx=new FxConfig {Form=(AstralForm)i,AuraMask=FxConfig.AstralMask|FxConfig.Rings|FxConfig.Reactions,
+                Sigil=i-1, Inner=10, Ground=12, Steps=i-5, Strike=i-5, IdleScreen=1, StrikeScreen=3,
+                FastScreen=5, HurtScreen=4, AuraIntensity=200};
+            var m=new AstralMotion(); var rx=m.Reactions;
+            var p=new AstralPose{Top=1.6f,Foot=-.71f,X=60,Right=true};
+            m.Step(p,fx,dt);
+            Check(fx.NewArt && fx.UsesRingPage(true) && !fx.UsesRingPage(false) && m.Orbits.Count==12 && m.Sigil.Count==0,"three rings, one atlas");
+            Check(m.Orbits.Vertices[0].Z==FxConfig.SigilRow*.0005f && m.Orbits.Vertices[4].Z==FxConfig.InnerRow*.0005f &&
+                m.Orbits.Vertices[8].Z==FxConfig.GroundRow*.0005f && Math.Abs((m.Orbits.Vertices[8].Y+m.Orbits.Vertices[11].Y)*.5f-p.Foot)<.001f,"floor anchor and paints");
+            for(int k=0;k<3;k++){
+                var v=m.Wings.Vertices[(2-k)*76];
+                Check(v.V>1-(k+1)*200/1024f && v.V<1-k*200/1024f,"wing outside assigned art");
+            }
+            Check(rx.ScreenMode==1 && rx.Veil.Count==4 && rx.Veil.Vertices[0].Span==1 && rx.Spray.Count==0,"idle screen");
+            p.Air=p.Sprint=true;p.Vx=18;p.X+=1;m.Step(p,fx,dt);
+            Check(m.Orbits.Count==8 && rx.Spray.Count>=4 && rx.ScreenMode==5,"sprint and jump");
+            p.Air=false;p.Heavy=true;p.Strike=true;p.Vx=0;m.Step(p,fx,dt);
+            Check(m.Orbits.Count==20 && rx.Spray.Count>=32 && rx.ScreenMode==3,"land and attack");
+            int burst=rx.Spray.Count;
+            p.Heavy=false;p.Hurt=true;m.Step(p,fx,dt);
+            Check(rx.Spray.Count==burst && rx.ScreenMode==4 && rx.Veil.Count==4 && rx.Veil.Vertices[3].Span==4,"single hit overlay wins");
+            p.Hurt=p.Sprint=false;
+            for(int k=0;k<fps;k++)m.Step(p,fx,dt);
+            Check(rx.Spray.Count==0 && rx.ScreenMode==1 && m.Orbits.Count==12,"held attack cannot emit forever");
+            p.Skill=true;m.Step(p,fx,dt);Check(rx.Spray.Count>0 && rx.ScreenMode==3,"silk skill");
+            p.X+=54;m.Step(p,fx,dt);Check(rx.Spray.Count==0 && rx.ScreenMode==1,"teleport clears bursts");
+            p.Skill=p.Strike=false;fx.Inner=1;m.Step(p,fx,dt);
+            Check(m.Orbits.Count==8 && m.Sigil.Count==4 && fx.UsesRingPage(false),"legacy inner, new outer");
+            fx.AuraMask=0;m.Step(p,fx,dt);
+            Check(rx.Spray.Count+rx.Veil.Count+m.Orbits.Count+m.Sigil.Count==0 && !fx.ScreenEnabled,"mask clears every layer");
+            fx.AuraMask=FxConfig.AstralMask|FxConfig.Rings|FxConfig.Reactions;
+            p.Sprint=true;p.Vx=19;p.Preview=2;
+            for(int k=0;k<fps;k++)m.Step(p,fx,dt);
+            Check(rx.Spray.Count==0 && rx.ScreenMode==3,"editor does not emit repeated attacks");
+            p.Preview=0;
+            for(int k=0;k<3*fps;k++){
+                p.X+=dt*p.Vx;p.Heavy=k%8==0;p.Air=k%35>20;
+                m.Step(p,fx,dt);
+                Geometry(m.Wings);Geometry(m.Eye);Geometry(m.Crown);Geometry(m.Sparks);Geometry(m.Sigil);
+                Geometry(m.Orbits);Geometry(rx.Spray);Geometry(rx.Veil);
+            }
+            long before=GC.GetAllocatedBytesForCurrentThread();
+            for(int k=0;k<600;k++){ p.Heavy=k%7==0;p.X+=dt*p.Vx;m.Step(p,fx,dt); }
+            Check(GC.GetAllocatedBytesForCurrentThread()==before && rx.Spray.Count<=160,"action pool is bounded and allocation-free");
+        }
+        Console.WriteLine("PASS dual rings, landing, movement, slash, skill, hurt priority, preview, transitions and 40-particle cap");
+    }
     static void PieceTest()
     {
         var fx=new FxConfig { Sigil=3, SigilSize=130, SigilOpacity=81, AuraMask=FxConfig.AuraHalo };
@@ -191,7 +274,7 @@ static class AstralTests
             var paint=fx.Paint[i];
             Check(paint.Color(1,source)==source[2],"follow color");
             paint.CopyColors(Palette.Presets[i+1],0);
-            paint.Style=i; paint.Speed=25+i; paint.Glow=i;
+            paint.Style=i%8; paint.Speed=25+i; paint.Glow=i;
         }
         var other=fx.Clone();
         Check(other.Serialize()==fx.Serialize() && other.AuraMask==FxConfig.AuraHalo,"standalone crown round trip");

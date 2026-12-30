@@ -13,6 +13,11 @@ namespace StarColor
         Rigidbody2D rb;
         AstralRig rig;
 
+        internal static void Damaged(HeroController hero)
+        {
+            if (live && live.owner==hero && live.rig!=null) live.rig.Hurt=true;
+        }
+
         internal static void NailArt(HeroController hero)
         {
             if (live && live.owner == hero && live.rig != null) live.rig.Heavy = true;

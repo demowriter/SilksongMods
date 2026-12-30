@@ -1,6 +1,6 @@
 {
   "name": "StarColor",
-  "description": "Live palette editor for skins, HUD and attacks. Blend animated materials, share profiles and switch colors by crest. English and Chinese. F9.",
+  "description": "Press F9 to recolor skins, HUD and attacks. Mix 10 outfits, 13 layered sigils, movement and combat particles, and reactive screen effects. Share palettes and link them to crests. English / 中文.",
   "website_url": "https://github.com/demowriter/SilksongMods/tree/main/%E6%98%9F%E4%B9%8B%E5%BD%A9",
   "dependencies": [
     "silksong_modding-BepInExPack_Silksong-1.0.3"
