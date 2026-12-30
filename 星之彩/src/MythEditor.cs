@@ -9,11 +9,11 @@ namespace StarColor
         bool phasePreview;
         static readonly string[] Fittings={"左翼","右翼","冠环","神眼"},FittingsEn={"Left","Right","Crown","Eye"};
         static readonly string[] Levels={"沉寂","注视","共鸣","显圣","震怒","神罚"},LevelsEn={"Rest","Gaze","Resonate","Manifest","Wrath","Judgment"};
-        static readonly string[] Triggers={"待机","战斗","三连击","满丝或反击","残血","首领击破","蓄满","反击","重击","缚丝","闪避","击杀"};
-        static readonly string[] TriggersEn={"Idle","Combat","3 hits","Surge","Critical","Boss kill","Charged","Counter","Heavy","Bind","Evade","Kill"};
+        static readonly string[] Triggers={"待机","战斗","三连击","满丝或反击","残血","首领击破","蓄满","弹反","重击","缚丝","闪避","击杀","满丝","命中","二段跳","落地"};
+        static readonly string[] TriggersEn={"Idle","Combat","3 hits","Surge","Critical","Boss kill","Charged","Parry","Heavy","Bind","Evade","Kill","Full silk","Hit","Double jump","Landing"};
         static readonly string[] Signs={"虚空凝视","星辰轨道","万剑朝圣","神圣羽落","深渊触须","时钟领域","镜界倒影","灵魂伴星","空间裂隙","神谕文字"};
         static readonly string[] SignsEn={"Void gaze","Orbit","Blades","Feathers","Tendrils","Clock","Mirror","Companion","Rift","Oracle"};
-        static readonly string[] Tiers={"自适应","极致","标准","轻量"},TiersEn={"Adaptive","Ultra","Standard","Light"};
+        static readonly string[] Tiers={"自适应","极致","标准","轻量","自定义"},TiersEn={"Adaptive","Ultra","Standard","Light","Custom"};
         void SetDesign(FxConfig fx,int index,int value){
             if(fx.Design.V[index]==value)return;
             fx.Design.V[index]=value;state.Enabled=true;Changed();
@@ -42,10 +42,14 @@ namespace StarColor
                 fx.AuraMask|=bit;fx.Design.V[at]=-1;state.Enabled=true;Changed();
             }
             if(Button(X+138,144,119,31,L("隐藏","Hide"),fx.Design.V[at]==-2))SetDesign(fx,at,-2);
-            if(Button(X+264,144,133,31,L("颜色与材质","Colors")))EditPiece(Math.Max(0,fit-1));
+            if(Button(X+264,144,133,31,L("独立材质","Finish"))){
+                if(fit<2)finishRow=AstralDesign.WingPaint+7*fit;
+                else EditPiece(fit-1);
+            }
             if(Button(X+404,144,134,31,L("复原部件","Reset piece"))){
                 Array.Copy(new AstralDesign().V,at,fx.Design.V,at,7);
-                if(fit<2){fx.Design.V[129+fit]=100;fx.Design.V[195+fit]=-1;}Changed();
+                if(fit<2){fx.Design.V[129+fit]=100;fx.Design.V[195+fit]=-1;ClearFinish(fx,AstralDesign.WingPaint+fit*7);}
+                fx.Design.V[AstralDesign.Response+fit]=100;Changed();
             }
             for(int i=0;i<15;i++){
                 if(ArtButton(new Rect(X+i%5*108,184+i/5*51,104,47),(en?FormsEn:FormsZh)[i],i,false,fx.Design.V[at]==i)){
@@ -70,7 +74,10 @@ namespace StarColor
             for(int i=0;i<6;i++)if(Choice(X,150,Width,6,i,names[i],phase==i))phase=i;
             int at=AstralDesign.Phase+10*phase;
             CycleDesign(fx,at,X,194,275,L("条件","When"),en?TriggersEn:Triggers,true);
-            if(Button(X+286,194,252,33,L("恢复当前状态默认值","Reset this phase"))){Array.Copy(AstralDesign.Defaults[phase],0,fx.Design.V,at,10);Changed();}
+            if(Button(X+284,194,121,33,L("独立材质","Finish")))finishRow=AstralDesign.StagePaint+7*phase;
+            if(Button(X+412,194,126,33,L("重置本态","Reset phase"))){
+                Array.Copy(AstralDesign.Defaults[phase],0,fx.Design.V,at,10);ClearFinish(fx,AstralDesign.StagePaint+7*phase);Changed();
+            }
             CycleDesign(fx,at+1,X,239,264,L("形态","Form"),en?FormsEn:FormsZh);
             CycleDesign(fx,at+2,X+274,239,264,L("色调","Tone"),en?FxConfig.ZoneBNamesEn:FxConfig.ZoneBNamesZh);
             CycleDesign(fx,at+9,X,283,264,L("阵纹","Sigil"),en?SigilNamesEn:SigilNames);
@@ -104,11 +111,14 @@ namespace StarColor
             SwitchDesign(fx,X+369,318,155,16,L("危险保护","Danger fade"));
             var names=en?TiersEn:Tiers;
             Text(X,379,65,30,L("性能","Quality"),13,Muted);
-            for(int n=0;n<4;n++)if(Choice(X+68,379,Width-68,4,n,names[n],state.Quality==n)){
+            for(int n=0;n<5;n++)if(Choice(X+68,379,Width-68,5,n,names[n],state.Quality==n)){
                 state.Quality=fx.Design.Quality=n;dirty=true;Apply();
             }
-            Text(X,424,Width,31,L("镜界倒影只在地面出现，空间裂隙随冲刺产生。","Mirror appears on the ground. Rift opens during a dash."),13,Muted);
-            Text(X,459,Width,31,L("危险保护会将装扮移到角色身后，降低遮挡。","Danger fade moves ornaments behind the hero to protect visibility."),13,Muted);
+            if(state.Quality==4){
+                int b=Slider(603,X,426,Width,L("预算","Cap"),state.Budget,15,100,Accent);
+                if(b!=state.Budget){state.Budget=b;dirty=true;Apply();}
+            }else Text(X,424,Width,31,L("镜界倒影只在地面出现，空间裂隙随冲刺产生。","Mirror appears on the ground. Rift opens during a dash."),13,Muted);
+            Text(X,459,Width,31,L("危险保护会在附近敌人和弹幕周围淡化特效。","Danger fade protects nearby enemies and projectiles from occlusion."),13,Muted);
         }
     }
 }

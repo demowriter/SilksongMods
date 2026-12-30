@@ -28,6 +28,7 @@ namespace StarColor
 
         void Emit(AstralPose p, FxConfig fx, bool attack, bool fast, float dx, float dy,float amount=1,bool hitPoint=false)
         {
+            if(amount<=0)return;
             int style=attack ? fx.Strike : fx.Steps;
             float power=fx.AuraIntensity*.01f*amount;
             int n=attack ? Min(17,Max(3,(int)((p.Heavy?13:8)*power))) : 1;
@@ -83,8 +84,8 @@ namespace StarColor
             float density=aura?.Density??1;
             bool contact=fx.Design.Has(2) && p.Contact && p.Preview==0;
             if ((mask & FxConfig.AuraStrike)!=0 && density>.02f){
-                if(contact)Emit(p,fx,true,fast,0,0,density*(p.Kill?1.6f:1.14f),true);
-                else if(strike)Emit(p,fx,true,fast,0,0,density*(fx.Design.Has(2)?.36f:1));
+                if(contact)Emit(p,fx,true,fast,0,0,density*fx.Design.Gain(9)*(p.Kill?1.6f:1.14f),true);
+                else if(strike)Emit(p,fx,true,fast,0,0,density*fx.Design.Gain(9)*(fx.Design.Has(2)?.36f:1));
             }
             if (density>.02f && (mask & FxConfig.AuraSteps)!=0 && p.Preview==0 && (fast || !p.Air) && Abs(dx)>.0001f) {
                 float distance=(float)Sqrt(dx*dx+dy*dy);
@@ -93,7 +94,7 @@ namespace StarColor
                 for (int i=0;i<5 && travel>=stride;i++) {
                     travel-=stride;
                     float back=Min(1,travel/distance);
-                    Emit(p,fx,false,fast,-dx*back,-dy*back);
+                    Emit(p,fx,false,fast,-dx*back,-dy*back,fx.Design.Gain(8));
                 }
                 if (travel>=stride) travel%=stride;
             }
@@ -128,7 +129,7 @@ namespace StarColor
             if (mode==0 || amp<=0) return;
             ScreenMode=mode;
             // Tag the screen pass with the last palette row. These positions are clip space.
-            float coverage=fx.ScreenOpacity*.01f*amp;
+            float coverage=fx.ScreenOpacity*.01f*amp*(mode==fx.IdleScreen && hit+slash+rush==0?1:fx.Design.Gain(10));
             Veil.Pair(-1,0,0,1,0,0,1,0,amp,mode/255f,coverage);
             Veil.Pair(1,0,0,1,1,0,1,0,amp,mode/255f,coverage);
         }

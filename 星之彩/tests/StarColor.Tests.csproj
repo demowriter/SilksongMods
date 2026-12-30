@@ -15,5 +15,9 @@
     <Compile Include="..\src\AstralParticles.cs" Link="AstralParticles.cs" />
     <Compile Include="..\src\AstralWake.cs" Link="AstralWake.cs" />
     <Compile Include="..\src\AttackFamily.cs" Link="AttackFamily.cs" />
+    <Compile Include="..\src\AstralChoreography.cs" Link="AstralChoreography.cs" />
+    <Compile Include="..\src\FamiliarFlight.cs" Link="FamiliarFlight.cs" />
+    <Compile Include="..\src\FamiliarArts.cs" Link="FamiliarArts.cs" />
+    <Compile Include="..\src\AstralRehearsal.cs" Link="AstralRehearsal.cs" />
   </ItemGroup>
 </Project>

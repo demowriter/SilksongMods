@@ -90,13 +90,14 @@ namespace StarColor
         // own, including its accent particles, in the very same vertex stream.
         static readonly Color32[] attachmentStops=new Color32[16*(1+FxConfig.Pieces.Length)];
         static Texture2D attachmentRamp;
-        static void UpdateAttachments(FxConfig fx){
+        static void UpdateAttachments(FxConfig fx)=>UpdateAttachments(fx,ref attachmentRamp,null);
+        static void UpdateAttachments(FxConfig fx,ref Texture2D attachmentRamp,Color32[] trial){
             if(fx==null || !fx.HasArt){
                 if(attachmentRamp)Object.Destroy(attachmentRamp);
                 attachmentRamp=null;
                 return;
             }
-            var source=For(HeroPart).stops;
+            var source=trial??For(HeroPart).stops;
             var table=attachmentStops;
             Array.Copy(source,table,16);
             for(int i=0;i<fx.Paint.Length;i++){
@@ -208,11 +209,11 @@ namespace StarColor
             }
         }
         static int scope;
-        internal static bool OnSkin=>live;
-        internal static bool SkinHud=>live && (scope&FollowHud)!=0;
+        internal static bool OnSkin=>live && config.Enabled;
+        internal static bool SkinHud=>OnSkin && (scope&FollowHud)!=0;
         internal static event Action IconChanged;
         internal static Color32 RingTint=>Color.Lerp(For(IconPart).ink[1],For(IconPart).ink[2],.68f);
-        internal static bool SkinMoves=>live && (scope&FollowMoves)!=0;
+        internal static bool SkinMoves=>OnSkin && (scope&FollowMoves)!=0;
         static Shader shader;
         static AssetBundle bundle;
         static Texture2D ribbon;
@@ -311,7 +312,7 @@ namespace StarColor
             pool.Clear();additive.Clear();
             if(ribbon)Object.Destroy(ribbon);
             foreach(var s in swatches)s?.Release();
-            UpdateAttachments(null);
+            UpdateAttachments(null);ReleaseTrial();
             ribbon=null;shader=null;
             if(bundle)bundle.Unload(true);
             bundle=null;
@@ -321,7 +322,7 @@ namespace StarColor
             Debug.LogWarning("StarColor disabled, using original colours "+e);
         }
         internal static void Tick(){
-            if(failed || config==null || (!config.Enabled && !live))return;
+            if(failed || config==null || (!config.Enabled && !live && !Plugin.Trying))return;
             // Also recover if a previous camera was disabled during rendering.
             if(used.Count!=0 || swaps.Count!=0)Restore();
             ClearBrush();
@@ -333,7 +334,11 @@ namespace StarColor
             int[] values=config.Linked(binding)??config.Common;
             var fx=config.LinkedEffects(binding)??config.Fx;
             if(fx!=activeFx){activeFx=fx;applied=null;}
-            fx.Design.Quality=config.Quality;
+            bool trying=Plugin.Trying;
+            if(trying && (!config.Enabled || values==null || values[0]==Original))values=config.Current;
+            fx.Preview=Plugin.PreviewCue;
+            fx.Pact=config.Pact;fx.Design.Familiar=config.Familiar;
+            fx.Design.Quality=config.Quality;fx.Design.Budget=config.Budget;
             if(values==null || values[0]==Original || !hero){
                 if(live)Stop();
                 return;
@@ -356,8 +361,27 @@ namespace StarColor
                     For(HeroPart)?.UpdatePose(posePacked);
                     if(fx.SplitApplyMoves)For(MovePart)?.UpdatePose(posePacked);
                 }
-                AuraEffects.Sync(hero,config.HideArt?null:fx,attachmentRamp,ribbon,effects);
+                if(trying){
+                    var draft=Plugin.Trial;
+                    var trial=draft.Effects;
+                    trial.Preview=9;trial.Design.Studio=true;trial.StudioToken=Plugin.TrialToken;
+                    trial.Pact=config.Pact;trial.Design.Familiar=(Plugin.StudioCommand(trial.StudioToken)&(512|2048))==0?config.Familiar:0;
+                    trial.Design.Quality=config.Quality;trial.Design.Budget=config.Budget;
+                    if(lastTrial!=trial.StudioToken || !trialRamp){
+                        int at=Palette.ReadAt(draft.Colors,Palette.Hero);
+                        trialSwatch.Upload(draft.Colors,at,HeroPart,trial);
+                        UpdateAttachments(trial,ref trialRamp,trialSwatch.stops);lastTrial=trial.StudioToken;
+                    }
+                    AuraEffects.Sync(hero,trial,trialRamp,ribbon,0);
+                }else{
+                    ReleaseTrial();
+                    AuraEffects.Sync(hero,config.HideArt?null:fx,attachmentRamp,ribbon,effects);
+                }
             }
+        }
+        static void ReleaseTrial(){
+            if(lastTrial<0 && !trialRamp && !trialSwatch.tex)return;
+            trialSwatch.Release();UpdateAttachments(null,ref trialRamp,null);lastTrial=-1;
         }
         internal static void Suspend(){if(live)Stop();}
         internal static void Shutdown(){
@@ -430,6 +454,15 @@ namespace StarColor
             if(target.abyss==0)Remove(at);
             else {target.local=0;targets[at]=target;}
         }
+        static readonly Swatch trialSwatch=new Swatch();
+        static Texture2D trialRamp;
+        static int lastTrial=-1;
+        internal static void PreviewPaint(ref Material dest,Material source,Texture page){
+            if(!dest)dest=NewPaint();
+            Bind(dest,source,page,Skin);
+            dest.SetTexture(timeline,trialSwatch.tex);
+            dest.SetFloat(lite,0);
+        }
         static Material NewPaint(){
             var m=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
             m.SetTexture("_ShineTex",ribbon);
@@ -498,7 +531,7 @@ namespace StarColor
         // registered actors qualify, even when the command includes the room.
         public static Material Foreground(Renderer view){
             var source=view.sharedMaterial;
-            if(!live || !source || !index.TryGetValue(view,out int at))return source;
+            if(!OnSkin || !source || !index.TryGetValue(view,out int at))return source;
             int kind=Role(targets[at]);
             if(kind<0)return source;
             return CommandPaint(source,kind);
@@ -537,7 +570,7 @@ namespace StarColor
             return source.SetPass(pass);
         }
         static void Before(Camera camera){
-            if(!live || !camera || painting)return;
+            if(!OnSkin || !camera || painting)return;
             if(used.Count!=0)Restore();
             int layers=camera.cullingMask;
             try{

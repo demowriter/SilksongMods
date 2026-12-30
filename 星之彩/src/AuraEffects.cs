@@ -13,6 +13,7 @@ namespace StarColor
         Rigidbody2D rb;
         AstralRig rig;
 
+        internal static bool IgnoreCompanionHit(GameObject source)=>live && live.rig!=null && live.rig.IgnoreCompanionHit(source);
         internal static bool Observing=>live && live.rig!=null && live.rig.Observing;
         internal static void Contact(Vector3 pos,bool killed,bool boss){
             if(Observing)live.rig.Hit(pos.x,pos.y,killed,boss);

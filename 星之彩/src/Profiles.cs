@@ -191,7 +191,8 @@ namespace StarColor
                 if(Click(rect)){SelectSlot(i);return;}
                 int x=33;
                 if(v?.Effects!=null && v.Effects.HasArt){
-                    ArtButton(new Rect(26,y+4,66,57),"",(int)v.Effects.Form,false,false);x=102;
+                    if(!DrawThumbnail(v,new Rect(24,y+4,77,57)))ArtButton(new Rect(26,y+4,66,57),"",(int)v.Effects.Form,false,false);
+                    x=107;
                 }
                 Text(x,y+4,375-x,25,(i+1).ToString("00")+"    "+SlotTitle(i),14,v!=null?Ink:Muted,false,true);
                 if(v==null)continue;
@@ -230,10 +231,13 @@ namespace StarColor
                 if(confirm!=2)confirm=2;
                 else{state.DeleteSlot(selectedSlot);if(starsOnly)ShowFavorites(true);else SelectSlot(Math.Min(selectedSlot,state.Slots.Count-1));SaveLibrary();return;}
             }
-            Text(416,341,298,34,L("绑定与收藏均保存在本机","Bindings and favorites stay local."),13,Muted,true);
+            if(Button(416,342,298,33,L("试装此方案","Try saved look"),false,has,13)){
+                OpenStudio(item,false);return;
+            }
             if(pending!=null){
-                Text(20,405,400,30,NameAt(Palette.CardFor(pending[0]))+"   ·   "+LookName(pendingFx),15,Warm);
-                Strip(20,441,378,10,pending,0);
+                Text(20,405,287,30,NameAt(Palette.CardFor(pending[0]))+"   ·   "+LookName(pendingFx),15,Warm);
+                Strip(20,441,286,10,pending,0);
+                if(Button(313,409,96,44,L("试装","Try"))){OpenStudio(new Look(pending,pendingFx??state.Fx),true);return;}
                 if(Button(418,409,148,44,L("确认导入","Import"),true)){
                     state.LoadLook(pending,pendingFx);part=0;SwitchTab(0);Changed();Flush();return;
                 }

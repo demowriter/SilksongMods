@@ -6,17 +6,19 @@ using GlobalEnums;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly:System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.5.0.0")]
 
 namespace StarColor
 {
-    [BepInPlugin(Id,"星之彩","1.4.0")]
+    [BepInPlugin(Id,"星之彩","1.5.0")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         public const string Id="local.silksong.starcolor";
         ConfigEntry<KeyboardShortcut> shortcut;
         HarmonyLib.Harmony inputHooks;
         static Plugin openEditor;
+        static bool multiplayer;
+        internal static bool BlockCompanion=>openEditor || multiplayer;
         // InputHandler re-locks gameplay input every frame, including with a controller connected.
         private static void HoldCursor(ref bool __0){
             if(openEditor && openEditor.visible && Application.isFocused)__0=true;
@@ -57,13 +59,17 @@ namespace StarColor
                 catch{state=new Palette();}
                 warning="backup";
             }
-            Logger.LogInfo($"星之彩 1.4.0 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
+            Logger.LogInfo($"星之彩 1.5.0 / {Application.version} / {SystemInfo.graphicsDeviceType} / {shortcut.Value}");
         }
         void Start(){
             if(!Supported){warning="gpu";return;}
             CrestHooks.Install(Logger);
             CombatSignals.Install(inputHooks,Logger);
             SkinLinks.Install(Logger);
+            foreach(var info in BepInEx.Bootstrap.Chainloader.PluginInfos.Values){
+                if(info.Instance && info.Instance.isActiveAndEnabled && (info.Metadata.GUID.IndexOf("ssmp",StringComparison.OrdinalIgnoreCase)>=0 ||
+                    string.Equals(info.Metadata.Name,"SSMP",StringComparison.OrdinalIgnoreCase)))multiplayer=true;
+            }
             Apply();
         }
         void Apply(){
@@ -92,6 +98,7 @@ namespace StarColor
         }
         void Show(bool on){
             if(visible==on)return;
+            CloseStudio(true);
             visible=on;
             fxCue=0;phasePreview=false;isSkin=false;pendingDrag=false;
             openEditor=on?this:null;
@@ -99,6 +106,9 @@ namespace StarColor
             pickingMove=false;
             notice=null;
             if(on){
+                originalLook=new Look(state.Current,state.Enabled?state.Fx:new FxConfig());
+                originalNatural=!state.Enabled;
+                outfitFamily=(int)state.Fx.Form/5;
                 history.Start(state);
                 RefreshLanguage();
                 crestKey=null;

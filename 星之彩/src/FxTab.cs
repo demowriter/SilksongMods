@@ -20,8 +20,8 @@ namespace StarColor
         static readonly string[] FormsZh = { "星渊", "日蚀", "霜雷", "冥海", "绯樱", "月魄", "龙骨", "天衡", "魂幡", "虹羽", "拉莱耶", "万门", "千面", "黑森", "混沌" };
         static readonly string[] FormsEn = { "Astral", "Solar", "Storm", "Tide", "Rose", "Luna", "Wyrm", "Chronos", "Wraith", "Plume", "R’lyeh", "Gate", "Masks", "Goat", "Nucleus" };
         static readonly int[] ComboAccents = { 0x7ce5e0, 0xffc36d, 0x80dfff, 0x70ebc8, 0xffa4c9, 0xb7afff, 0xff8650, 0xffda95, 0x78ffcb, 0xffb7ee, 0x62e9c9, 0xc19bff, 0xffbf6b, 0xbddc85, 0xff7a5a };
-        static readonly string[] FxTabsZh = { "分块", "装扮", "细调", "阵纹", "行动", "全屏", "混搭", "觉醒", "神迹" };
-        static readonly string[] FxTabsEn = { "Split", "Outfit", "Details", "Sigils", "Actions", "Screen", "Mix", "Phases", "Omens" };
+        static readonly string[] FxTabsZh = { "分块", "装扮", "细调", "阵纹", "行动", "全屏", "混搭", "觉醒", "神迹", "使魔" };
+        static readonly string[] FxTabsEn = { "Split", "Outfit", "Details", "Sigils", "Actions", "Screen", "Mix", "Phases", "Omens", "Pets" };
         static readonly string[] AstralTitlesZh = { "六翼", "光环", "神眼", "拖尾", "外环", "内环", "脚环", "移动", "攻击", "全屏" };
         static readonly string[] AstralTitlesEn = { "Wings", "Halo", "Eye", "Trail", "Outer", "Inner", "Floor", "Move", "Hit", "Veil" };
         static readonly string[] ParticleTitlesZh = { "墨滴", "焰烬", "雷弧", "霜雪", "星瓣", "残影" };
@@ -203,7 +203,7 @@ namespace StarColor
         {
             state.HideArt=false;
             AstralPresets.Equip(state, form);
-            fxSubTab = 1;
+            finishRow=-1;fxSubTab = 1;
             fxCue = 0;
             ResetEditor();
             Changed();
@@ -245,21 +245,32 @@ namespace StarColor
         void DrawFxSidebar()
         {
             var fx=state.Fx;
-            Text(14,62,76,30,L("一键装配","Outfits"),13,Ink,true,true);
-            if(Button(96,62,74,30,L("重置特效","Reset FX"),false,true,13)) {
-                fx.Reset(); fxCue=0; fxRing=0;
-                ResetEditor(); Changed();
+            Text(14,62,79,30,L("一键装配","Outfits"),13,Ink,true,true);
+            if(Button(95,62,75,30,L("试装","Try on"),false,true,13)){
+                OpenStudio(new Look(state.Current,fx),false);return;
+            }
+            for(int i=0;i<4;i++)if(Button(14+i%2*80,99+i/2*32,76,28,(en?OutfitFamilyEn:OutfitFamily)[i],outfitFamily==i,true,13))outfitFamily=i;
+            bool all=outfitFamily==3;
+            int first=all?0:outfitFamily*5, count=all?15:5;
+            if(all)outfitScroll=GUI.BeginScrollView(new Rect(12,168,160,275),outfitScroll,new Rect(0,0,139,8*79),false,true);
+            int equipped=-1;
+            for(int k=0;k<=count;k++){
+                int i=first+k;
+                var r=new Rect((all?0:14)+(all?70:81)*(k%2),(all?0:168)+(all?79:93)*(k/2),all?67:75,all?74:87);
+                if(k<count){
+                    if(ArtButton(r,(en?ComboTitlesEn:ComboTitlesZh)[i],i,false,fx.AuraMask!=0 && (int)fx.Form==i))equipped=i;
+                }else if(Button((int)r.x,(int)r.y,(int)r.width,(int)r.height,L("使魔契约","Familiar"),fxSubTab==9,true,13)){
+                    fxSubTab=9;finishRow=-1;fxCue=0;phasePreview=false;ResetEditor();
+                }
+            }
+            if(all)GUI.EndScrollView();
+            if(equipped>=0){ApplyComboPreset((AstralForm)equipped);return;}
+            if(Button(14,454,75,40,L("重置特效","Reset FX"),false,true,13)){
+                fx.Reset();fxCue=0;fxRing=0;finishRow=-1;ResetEditor();Changed();
                 Notify(L("已重置分块和特效","Split and effects reset"));
             }
             if(Button(95,454,75,40,state.HideArt?L("恢复","Show"):L("临时隐藏","Hide"),state.HideArt,true,13)){
                 state.HideArt=!state.HideArt;Apply();
-            }
-            for(int i=0;i<ComboTitlesZh.Length;i++) {
-                var r=new Rect(14+81*(i%2),99+50*(i/2),75,45);
-                if(ArtButton(r,(en?ComboTitlesEn:ComboTitlesZh)[i],i,false,fx.AuraMask!=0 && (int)fx.Form==i)) {
-                    ApplyComboPreset((AstralForm)i);
-                    return;
-                }
             }
         }
 
@@ -273,9 +284,10 @@ namespace StarColor
                 if(Choice(X,62,Width,tabs.Length,i,tabs[i],fxSubTab==i,true,true)) {
                     if(i!=2)fxCue=0;
                     if(i!=7)phasePreview=false;
-                    fxSubTab=i; ResetEditor();
+                    fxSubTab=i;finishRow=-1; ResetEditor();
                 }
             }
+            if(finishRow>=0){DrawFinish(fx);return;}
             string tip;
             switch(fxSubTab) {
                 case 0:
@@ -309,6 +321,10 @@ namespace StarColor
                 case 7:
                     DrawPhases(fx);
                     tip=L("靠右的状态优先。预览不触发战斗事件。","Rightmost match wins. Preview does not trigger combat.");
+                    break;
+                case 9:
+                    DrawPact();
+                    tip=L("使魔契约只保存在本机，分享外观不会改变你的战斗设置。","Your familiar and combat settings stay on this device.");
                     break;
                 case 8:
                     DrawOmens(fx);

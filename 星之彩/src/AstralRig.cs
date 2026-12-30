@@ -10,12 +10,21 @@ namespace StarColor
     internal static class AstralArt
     {
         static Texture2D presets,collection,myths;
+        static bool portraits,petActive;
+        internal static Texture2D Portraits{get{portraits=true;return Familiars;}}
         static Texture2D wings, ring, eye, sparks, particles, seal, sigils;
         static Texture2D omens,titans,orbits, dust, wisps, glints, veil;
         static readonly string[] Names = { "luna", "wyrm", "chronos", "wraith", "plume", "rlyeh", "gate", "chaos", "forest", "nucleus" };
         static readonly Texture2D[] costumes=new Texture2D[Names.Length];
         static int touched;
         static bool omensUsed,titansUsed;
+        static Texture2D pact,familiars,spells,orrery,descent,relic;
+        internal static Texture2D Pact=>Page(ref pact,"pact");
+        internal static Texture2D Familiars=>Page(ref familiars,"familiars");
+        internal static Texture2D Spells=>Page(ref spells,"spells");
+        internal static Texture2D Orrery=>Page(ref orrery,"orrery");
+        internal static Texture2D Descent=>Page(ref descent,"descent");
+        internal static Texture2D Relic=>Page(ref relic,"relic");
         internal static Texture2D Omens=>Page(ref omens,"omens");
         internal static Texture2D Titans=>Page(ref titans,"titans");
         internal static Texture2D Dust => Page(ref dust,"dust");
@@ -47,6 +56,7 @@ namespace StarColor
         internal static Texture2D Preview(bool extended,bool myth=false) => myth ? Page(ref myths,"myths") : extended ? Page(ref collection,"collection") : Page(ref presets,"presets");
         internal static void ClosePreview()
         {
+            portraits=false;if(!petActive)Release(ref familiars);
             Release(ref presets);
             Release(ref collection);
             Release(ref myths);
@@ -92,6 +102,11 @@ namespace StarColor
             omensUsed=fx!=null && (fx.Design.V[132]&511)!=0;
             titansUsed=fx!=null && fx.Design.Special;
             if(!omensUsed)Release(ref omens);
+            petActive=fx!=null && fx.NeedsPartner;
+            if(!petActive){if(!portraits)Release(ref familiars);Release(ref spells);Release(ref pact);}
+            if(fx==null || !fx.Design.Clock)Release(ref orrery);
+            if(fx==null || !fx.Design.Descend)Release(ref descent);
+            if(fx==null || !fx.Design.Relic)Release(ref relic);
             if(!titansUsed)Release(ref titans);
             if ((modern & FxConfig.AuraTrail)==0) Release(ref wisps);
             if ((modern & FxConfig.ParticleMask)==0 && (mask & (FxConfig.AuraStrike|FxConfig.AuraSteps))==0) Release(ref dust);
@@ -103,7 +118,7 @@ namespace StarColor
 
     // Draw only our own geometry. Do not register these meshes as hero/skill
     // sprites: the colour ramp is shared, but the ink treatment is independent.
-    internal sealed class AstralRig : IDisposable
+    internal sealed partial class AstralRig : IDisposable
     {
         sealed class Layer : IDisposable
         {
@@ -114,9 +129,9 @@ namespace StarColor
             };
             readonly GameObject obj;
             readonly MeshRenderer view;
-            readonly Mesh mesh;
-            readonly Material paint;
-            readonly AstralStrip strip;
+            internal readonly Mesh mesh;
+            internal readonly Material paint;
+            internal readonly AstralStrip strip;
             int indices;
             Texture palette;
             internal Layer(Transform parent, string name, float depth, AstralStrip geometry,
@@ -129,7 +144,7 @@ namespace StarColor
                 mesh = new Mesh { name = name, hideFlags = HideFlags.HideAndDontSave };
                 mesh.MarkDynamic();
                 mesh.SetVertexBufferParams(strip.Vertices.Length, Layout);
-                mesh.bounds = new Bounds(Vector3.zero, new Vector3(38, 38, .01f));
+                mesh.bounds = new Bounds(Vector3.zero, new Vector3(38, 38, .02f));
                 obj.AddComponent<MeshFilter>().sharedMesh = mesh;
                 view = obj.AddComponent<MeshRenderer>();
                 view.shadowCastingMode = ShadowCastingMode.Off;
@@ -177,16 +192,26 @@ namespace StarColor
         readonly Transform root;
         AssetBundle bundle;
         Shader shader;
+        Texture flowMap;
         FxConfig configured;
+        int configuredRevision=-1,configuredToken=-1;
         BoxCollider2D feet;
         int frame = -1, scene;
         Layer wings, ring, eye, wake, sparks, seal, sigil, orbits, spray, screen;
         internal bool Heavy, Hurt, Custom;
-        Layer motes,otherWing,rear,front,visions;
+        Layer companion,spell,rite;
+        int bodyPass;
+        bool raised;
+        internal bool IgnoreCompanionHit(GameObject source)=>source && root && source==root.gameObject &&
+            (configured==null || !configured.Pact.Has(PactOptions.Credit) || pet==null || pet.Flight.Finisher);
+        AstralFamiliar pet;
+        bool petFailed;
+        AstralStudio studio;
+        Layer motes,otherWing,rear,front,visions,mechanism,dream,impacts;
+        internal int Family,ArtId;
         AstralForm currentForm;
-        int configuredRevision=-1;
         Texture2D tinted;
-        Color32[] tints;
+        readonly Color32[] tints=new Color32[16*15];
         int lastTint=-2;
         bool previousClash;
         tk2dSpriteAnimator animator;
@@ -196,31 +221,6 @@ namespace StarColor
         internal void Hit(float x,float y,bool killed,bool boss){
             if(Kill && !boss)return;
             TargetX=x;TargetY=y;Contact=true;Kill=killed;Boss=boss;
-        }
-        Texture StageRamp(Texture ramp,int tint){
-            var design=configured.Design;
-            bool mixed=design.V[195]>=0 || design.V[196]>=0;
-            if(tint<0 && !mixed || !(ramp is Texture2D colors))return ramp;
-            if(tint==lastTint && tinted)return tinted;
-            if(tints==null || tint<0)tints=colors.GetPixels32();
-            if(tint>=0)for(int i=16;i<tints.Length;i+=16){
-                var swatch=FxConfig.ZoneBSwatches[tint];
-                tints[i].a|=16;
-                for(int n=0;n<4;n++){
-                    int c=swatch[n];
-                    tints[i+n]=tints[i+8+n]=new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,tints[i+n].a);
-                }
-            }
-            for(int side=0;side<2;side++){
-                int tone=design.V[195+side];if(tone<0)continue;
-                tints[16].a|=16;
-                for(int i=0;i<4;i++){
-                    int rgb=FxConfig.ZoneBSwatches[tone][i],at=16+side*8+i;
-                    tints[at]=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,tints[at].a);
-                }
-            }
-            if(!tinted)tinted=new Texture2D(colors.width,colors.height,TextureFormat.RGBA32,false,true){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};
-            tinted.SetPixels32(tints);tinted.Apply(false,false);lastTint=tint;return tinted;
         }
         AstralParticles particles;
         AstralEcho echoes;
@@ -234,8 +234,8 @@ namespace StarColor
 
         void ClearHistory()
         {
-            Heavy = Hurt = Custom = Contact = Kill = Boss = Parry = Evade = false;
-            motion.ResetAction();
+            Family=ArtId=0;Heavy = Hurt = Custom = Contact = Kill = Boss = Parry = Evade = false;
+            pet?.Clear();senseIn=0;maskDirty=true;motion.ResetAction();
             motion.Wake.Clear();
             particles?.Clear();
             echoes?.Clear();
@@ -255,9 +255,8 @@ namespace StarColor
                 if (!shader || !shader.isSupported || shader.name != "StarColor/Astral")
                     throw new InvalidDataException("Astral shader unavailable");
             }
-            var d=fx.Design;currentForm=outfit;
-            if(configured!=fx || configuredRevision!=FlowRenderer.Revision){lastTint=-2;tints=null;}
-            configuredRevision=FlowRenderer.Revision;
+            flowMap=flow;var d=fx.Design;currentForm=outfit;
+            if(configured!=fx || configuredRevision!=FlowRenderer.Revision){baseRamp=null;lastTint=-2;maskDirty=true;}
             int next=fx.AuraMask;
             bool modern=fx.NewArt;
             // Changing a colour, angle or preset rebinds existing meshes. No new draw objects per edit.
@@ -270,6 +269,17 @@ namespace StarColor
             bool Has(int bits) => (next & bits)!=0;
             int Shift(int part)=>d.Shape(part,outfit)>=AstralForm.Luna?10:0;
             Texture Ornament(int bit,int oldPage,int part) => !Has(bit) || !d.Visible(part) ? null : Shift(part)!=0 ? AstralArt.Attire(d.Shape(part,outfit)) : AstralArt.Get(oldPage);
+            if(configured?.Companion!=fx.Companion)petFailed=false;
+            if(!fx.NeedsPartner)pet=null;
+            else pet??=new AstralFamiliar();
+            raised=pet!=null && pet.Flight.AscendedBody;
+            bodyPass=fx.Pact.Tint==0?20:21;
+            Set(ref companion,"Familiar",-.003f,pet?.Flight.Body,bodyPass,pet==null?null:raised?AstralArt.Pact:AstralArt.Familiars);
+            Set(ref spell,"Miracle",-.005f,pet?.Flight.Magic,bodyPass,pet!=null?AstralArt.Spells:null);
+            Set(ref rite,"Pact",-.006f,pet?.Flight.Ascension,bodyPass,pet!=null?AstralArt.Pact:null);
+            Set(ref mechanism,"Orrery",.046f,motion.Divine.Mechanism,0,d.Clock?AstralArt.Orrery:null);
+            Set(ref dream,"Threshold",.048f,motion.Divine.Dream,0,d.Descend?AstralArt.Descent:null);
+            Set(ref impacts,"Relics",.006f,motion.Divine.Impacts,0,d.Relic?AstralArt.Relic:null);
             Set(ref rear,"Omens",.047f,motion.Divine.Rear,0,(d.V[132]&511)!=0?AstralArt.Omens:null);
             Set(ref front,"Planets",-.004f,motion.Divine.Front,0,(d.V[132]&2)!=0?AstralArt.Omens:null);
             Set(ref visions,"Manifest",.049f,motion.Divine.Visions,0,d.Special?AstralArt.Titans:null);
@@ -282,6 +292,9 @@ namespace StarColor
             else echoes ??= new AstralEcho(root,shader,flow);
             Set(ref wings,"SixWings",.021f,motion.Wings,Shift(0),Ornament(FxConfig.AuraWings,FxConfig.AuraWings,0));
             Set(ref otherWing,"RightWing",.021f,motion.OtherWing,Shift(1),d.Separate?Ornament(FxConfig.AuraWings,FxConfig.AuraWings,1):null);
+            bool reflect=(d.V[132]&64)!=0;
+            Set(ref reflectedLeft,"Pool",.058f,lake,Shift(0),reflect?Ornament(FxConfig.AuraWings,FxConfig.AuraWings,0):null);
+            Set(ref reflectedRight,"PoolR",.058f,lakeRight,Shift(1),reflect && d.Separate?Ornament(FxConfig.AuraWings,FxConfig.AuraWings,1):null);
             Set(ref ring,"Crown",.032f,motion.Crown,1+Shift(2),Ornament(FxConfig.AuraHalo,FxConfig.AuraHalo,2));
             Set(ref sigil,"Sigil",.054f,motion.Sigil,7,fx.UsesRingPage(false)?AstralArt.Get(FxConfig.AuraSigil):null);
             Set(ref orbits,"Orbits",.053f,motion.Orbits,17,fx.UsesRingPage(true)?AstralArt.Orbits:null);
@@ -293,18 +306,20 @@ namespace StarColor
             Set(ref screen,"Veil",-.01f,motion.Reactions.Veil,9,fx.Border?AstralArt.Veil:null);
             if (configured?.Form!=fx.Form) { particles?.Clear(); motion.Reactions.Clear(); motion.Wake.Clear(); }
             AstralArt.Keep(fx,outfit);
-            configured=fx;
+            configured=fx;configuredRevision=FlowRenderer.Revision;configuredToken=fx.StudioToken;
         }
 
         internal void Draw(HeroController hero, MeshRenderer body, MeshFilter filter, Rigidbody2D rb,
                            FxConfig fx, Texture ramp, Texture flow, int effects)
         {
-            if (configured!=fx || configuredRevision!=FlowRenderer.Revision) {
-                if(configured!=fx || currentForm!=fx.Form)ClearHistory();
+            if (configured!=fx || configuredRevision!=FlowRenderer.Revision || configuredToken!=fx.StudioToken) {
+                if(configured!=fx || currentForm!=fx.Form || configuredToken!=fx.StudioToken)ClearHistory();
                 Configure(fx,flow,fx.Form);
                 if (!feet)
                     feet=hero.GetComponent<BoxCollider2D>();
             }
+            bool showing=fx.Preview>=9;
+            if(!showing && studio!=null){studio.Dispose();studio=null;ClearHistory();}
             var cs = hero.cState;
             if (cs == null || cs.dead || cs.transitioning || cs.hazardDeath || cs.hazardRespawning ||
                 cs.isInCutsceneMovement || (body && (!body.enabled || body.forceRenderingOff))) {
@@ -312,11 +327,11 @@ namespace StarColor
                 ClearHistory();
                 return;
             }
-            if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
+            if(root.gameObject.activeSelf==showing)root.gameObject.SetActive(!showing);
             var actor = hero.transform;
-            int room = hero.gameObject.scene.handle;
+            int room = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             var pos = actor.position;
-            if (room != scene || Mathf.Abs(pos.x-lastX)>6 || Mathf.Abs(pos.y-lastY)>6 || Time.deltaTime>.1f)
+            if (!showing && (room != scene || Mathf.Abs(pos.x-lastX)>6 || Mathf.Abs(pos.y-lastY)>6 || Time.deltaTime>.1f))
                 ClearHistory();
             lastX = pos.x; lastY = pos.y; scene = room;
             Vector2 speed = rb ? rb.linearVelocity : Vector2.zero;
@@ -325,16 +340,16 @@ namespace StarColor
             root.localScale = new Vector3(mirrored ? -1 : 1, 1, 1);
             root.rotation = Quaternion.identity;
             var page = filter ? filter.sharedMesh : null;
-            bool danger=false;
-            if(fx.Design.Has(16|1))danger=Physics2D.OverlapCircle(pos,3.5f,1<<(int)GlobalEnums.PhysLayers.ENEMY_ATTACK);
-            if(Observing && !animator)animator=hero.GetComponent<tk2dSpriteAnimator>();
+            bool danger=Sense(pos,fx);
+            if((showing || Observing) && !animator)animator=hero.GetComponent<tk2dSpriteAnimator>();
             var clip=animator?animator.CurrentClip:null;
             bool clash=cs.parryAttack || clip!=null && (clip.name=="Parry Clash" || clip.name=="Parry Cross Slash");
             bool live=fx.Design.Has(1) && hero.playerData!=null;
             var pose = new AstralPose {
+                Focus=hasFocus,LookX=look.x,LookY=look.y,ArtFamily=Family,ArtId=ArtId,
                 Binding=cs.isBinding, Parry=Parry || clash && !previousClash, Evade=Evade, Danger=danger,
                 Contact=Contact, Kill=Kill, Boss=Boss, TargetX=TargetX, TargetY=TargetY,
-                Preview = Plugin.PreviewCue, Right=cs.facingRight, Sprint=cs.isSprinting, Hurt=Hurt, Custom=Custom,
+                Preview = fx.Preview, Right=cs.facingRight, Sprint=cs.isSprinting, Hurt=Hurt, Custom=Custom,
                 Foot=feet && feet.enabled ? feet.bounds.min.y-pos.y+.035f : -.73f,
                 Skill=cs.casting,
                 X = pos.x, Y = pos.y, Vx = speed.x, Vy = speed.y, Mirrored = mirrored,
@@ -347,20 +362,48 @@ namespace StarColor
             };
             float dt = frame == Time.frameCount ? 0 : Time.deltaTime;
             float visualDt = pose.Preview!=0 && dt==0 && frame!=Time.frameCount ? Time.unscaledDeltaTime : dt;
-            Heavy = Hurt = Custom = Contact = Kill = Boss = Parry = Evade = false;
+            Family=ArtId=0;Heavy = Hurt = Custom = Contact = Kill = Boss = Parry = Evade = false;
             previousClash=clash;
+            if(showing){
+                if(!animator)animator=hero.GetComponent<tk2dSpriteAnimator>();
+                if(studio==null){studio=new AstralStudio();ClearHistory();}
+                if(frame==Time.frameCount || !studio.Next(fx.StudioToken,ref pose,ref visualDt))return;
+                dt=visualDt;
+            }
             motion.Step(pose, fx, visualDt);
             if(currentForm!=motion.Divine.Form)Configure(fx,flow,motion.Divine.Form);
+            if(pet!=null && !petFailed && frame!=Time.frameCount){
+                try{
+                    pet.Step(hero,root.gameObject,fx,pose,visualDt,motion.Divine);
+                    if(raised!=pet.Flight.AscendedBody){
+                        raised=pet.Flight.AscendedBody;
+                        companion.Bind(bodyPass,raised?AstralArt.Pact:AstralArt.Familiars);
+                    }
+                }
+                catch(Exception e){
+                    pet.Clear();petFailed=true;
+                    Debug.LogWarning("StarColor familiar stopped. "+e);
+                }
+            }
             ramp=StageRamp(ramp,motion.Divine.Hue);
-            particles?.Step(pose, fx, dt, motion.Energy, Terrain, motion);
+            particles?.Step(pose, fx, dt, motion.Energy, showing?null:Terrain, motion);
             motion.Divine.Dim(particles?.Strip,motion.Divine.Weight,fx.Design.Has(8));
-            echoes?.Step(pose,dt,body,page,ramp,fx);
+            if(!showing)echoes?.Step(pose,dt,body,page,ramp,fx);
+            MirrorWings(motion.Divine.Reflect,pose.Foot,fx);
             frame = Time.frameCount;
             int layer = hero.gameObject.layer, sort = body ? body.sortingLayerID : 0, order = body ? body.sortingOrder : 0;
+            companion?.Upload(ramp,layer,sort,order+1);
+            spell?.Upload(ramp,layer,sort,order);
+            rite?.Upload(ramp,layer,sort,order+1);
             wake?.Upload(ramp, layer, sort, order);
             int Order(int i)=>order+(fx.Design.Has(16) && motion.Divine.Safety<.91f?-1:fx.Design.Part(i,5));
+            reflectedLeft?.Upload(ramp,layer,sort,order-1);
+            reflectedRight?.Upload(ramp,layer,sort,order-1);
             ring?.Upload(ramp,layer,sort,Order(2));
             otherWing?.Upload(ramp,layer,sort,Order(1));
+            mechanism?.Upload(ramp,layer,sort,order-1);
+            dream?.Upload(ramp,layer,sort,order-1);
+            impacts?.Upload(ramp,layer,sort,order);
             rear?.Upload(ramp,layer,sort,order-1);
             front?.Upload(ramp,layer,sort,danger?order-1:order+1);
             visions?.Upload(ramp,layer,sort,order-1);
@@ -373,11 +416,15 @@ namespace StarColor
             eye?.Upload(ramp,layer,sort,Order(3));
             sparks?.Upload(ramp, layer, sort, order);
             motes?.Upload(ramp, layer, sort, order);
+            if(showing)studio.Render(this,body,page,animator,pose);
         }
 
         public void Dispose()
         {
             if(tinted)Object.Destroy(tinted);
+            reflectedLeft?.Dispose();reflectedRight?.Dispose();
+            companion?.Dispose();spell?.Dispose();rite?.Dispose();
+            studio?.Dispose();mechanism?.Dispose();dream?.Dispose();impacts?.Dispose();
             rear?.Dispose();front?.Dispose();visions?.Dispose();otherWing?.Dispose();
             wings?.Dispose(); ring?.Dispose(); eye?.Dispose(); wake?.Dispose(); sparks?.Dispose();
             motes?.Dispose(); echoes?.Dispose();

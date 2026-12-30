@@ -39,12 +39,29 @@ static class PaletteTests
         for(int i=0;i<30;i++){p.Fx.Design.V[195]=i%8;h.Record(p);}
         int steps=0;while(h.CanUndo){h.Step(p,true);steps++;}
         Require(steps==24,"history bound");h.Record(p);Require(!h.CanRedo,"redo invalidation");
+        var device=new Palette{Quality=4,Budget=44,Familiar=6};
+        device.Pact.V[0]=PactOptions.Passive|PactOptions.Ascend;device.Pact.V[1]=130;
+        AstralPresets.Equip(device,AstralForm.Rlyeh);
+        var design=device.Fx.Design.V;
+        design[AstralDesign.Phase+20]=15;
+        string extended=Palette.ShareLook(device.Current,device.Fx);
+        Require(extended.StartsWith("StarColor-4:") && Palette.ImportLook(extended,out _,out _),"extended triggers work without custom finish");
+        design[AstralDesign.WingPaint]=6;design[AstralDesign.Response+10]=175;
+        device.SaveSlot(0);device.Save(path);var saved=Palette.Read(path);
+        Require(saved.Pact.V.SequenceEqual(device.Pact.V) && saved.Familiar==6 && saved.Quality==4 && saved.Budget==44,"device settings persist");
+        Require(saved.Fx.Serialize()==device.Fx.Serialize() && saved.Slots[0].Effects.Serialize()==saved.Fx.Serialize(),"264-field local save");
+        string exported=Palette.ShareLook(saved.Current,saved.Fx);
+        Require(Palette.ImportLook(exported,out var palette,out var effects) && effects.Design.Familiar==0 && effects.Pact.V.SequenceEqual(PactOptions.Default),"share excludes local pact");
+        var consume=new Palette{Familiar=2};consume.Pact.V[0]=1;consume.LoadLook(palette,effects);
+        Require(consume.Familiar==2 && consume.Pact.V[0]==1 && exported==Palette.ShareLook(consume.Current,consume.Fx),"import cannot enable a pet");
+        Require(!Palette.ImportLook(exported.Replace("StarColor-4:","StarColor-3:"),out _,out _),"reject malformed prefix");
         var current=p.Fx.Serialize().Split(',');
         Require(FxConfig.Parse(string.Join(",",current.Take(196))).AuraMask==0,"partial extension rejected");
         current[195]="9";Require(FxConfig.Parse(string.Join(",",current)).AuraMask==0,"bad wing");
     }
     static void Main(){
         AstralTests.Run();
+        PactTests.Run();
         var s=new Palette();
         Require(!s.Enabled && s.Common==Palette.Off && s.Crest==null,"defaults");
         Require(Palette.Presets.Length==12 && Palette.Presets.Select(x=>x[5]).Distinct().Count()==8,"catalogue");

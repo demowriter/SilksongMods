@@ -33,6 +33,9 @@ namespace StarColor
             }catch(Exception){log.LogInfo("Using native parry animation cues.");}
         }
         static void Clash(HeroController __instance)=>AuraEffects.Guard(__instance,false);
+        static readonly FieldInfo initial=AccessTools.Field(typeof(HealthManager),"initHp"),size=AccessTools.Field(typeof(HealthManager),"enemySize");
+        static bool Leader(HealthManager h)=>SilkHealthBars.BossNames.Match(h)!=null ||
+            size?.GetValue(h) is HealthManager.EnemySize s && s==HealthManager.EnemySize.Large && initial?.GetValue(h) is int hp && hp>=180;
         sealed class Listener
         {
             internal readonly HealthManager Actor;
@@ -52,11 +55,22 @@ namespace StarColor
                 if(!Actor || !AuraEffects.Observing)return;
                 int before=hp;hp=Actor.hp;
                 if(hp>=before || killed && hp>0)return;
+                // TookDamage may arrive before OnDeath. Credit the zero-HP transition once.
+                killed=hp<=0;
                 try{
                     var hit=readHit!=null?readHit(Actor):lastHit?.GetValue(Actor) is HitInstance value?value:default;
+                    if(AuraEffects.IgnoreCompanionHit(hit.Source))return;
                     if(!hit.IsHeroDamage && hit.AttackType!=AttackTypes.Nail && hit.AttackType!=AttackTypes.NailBeam &&
                         hit.AttackType!=AttackTypes.Spell && hit.AttackType!=AttackTypes.Lightning)return;
-                    AuraEffects.Contact(Actor.transform.position,killed,killed && SilkHealthBars.BossNames.Match(Actor)!=null);
+                    Vector2 point=Actor.transform.position;
+                    var hurt=Actor.GetComponent<Collider2D>();
+                    if(hurt && hurt.enabled){
+                        var from=hit.Source?hit.Source.GetComponent<Collider2D>():null;
+                        var hero=HeroController.UnsafeInstance;
+                        point=hurt.ClosestPoint(from && from.enabled?from.ClosestPoint(hurt.bounds.center):
+                            hero?(Vector2)hero.transform.position:point);
+                    }
+                    AuraEffects.Contact(point,killed,killed && Leader(Actor));
                 }catch(Exception){ /* Teardown may invalidate the actor during its death event. */ }
             }
         }

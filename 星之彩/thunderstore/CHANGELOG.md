@@ -1,3 +1,11 @@
+## 1.5.0
+
+- Summon five optional familiars, each with unique idle motion, combat, Manifest attacks and a Judgment finisher. Display only is available. Familiar settings stay local.
+- Browse outfits in groups of five or scroll through all 15. Try a saved or incoming look in the fitting room with 11 actions, slow motion, component isolation, comparison and transparent PNG export.
+- Set independent four-color surfaces on each wing and phase. Tune motion response, adaptive effects and a custom quality budget.
+- Separate full silk, parry, evade, heavy attack, hit, double jump and landing triggers. Improve enemy visibility, hit locations and boss detection.
+- Exchange detailed looks with Android using StarColor-4. Simpler looks keep the earlier format.
+
 ## 1.4.0
 
 - Added five myth-inspired outfits, ten stackable omens, six configurable combat states and a phase preview.

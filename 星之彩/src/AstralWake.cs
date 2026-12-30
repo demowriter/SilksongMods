@@ -14,12 +14,12 @@ namespace StarColor
         float time;
         public void Clear() { first = count = Strip.Count = 0; time = 0; }
 
-        internal void Step(float x, float y, float dt, float size, float intensity, float pulse, bool split)
+        internal void Step(float x, float y, float dt, float size, float intensity, float pulse, bool split,float resonance=0)
         {
             time += dt;
             Strip.Count = 0;
-            const float life = .39f;
-            float limit = 5.9f * size;
+            float life = .39f+.18f*resonance;
+            float limit = (5.9f+2*resonance) * size;
             while (count > 0 && time - points[(first + count - 1) % Capacity].Time > life) count--;
             if (count > 0)
             {

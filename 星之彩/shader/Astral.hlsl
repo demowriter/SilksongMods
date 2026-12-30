@@ -9,6 +9,8 @@ struct Varying {
     float4 core : TEXCOORD3;
     float4 light : TEXCOORD4;
     float4 glint : TEXCOORD5;
+    float2 localXY : TEXCOORD6;
+    nointerpolation float4 zones[5] : TEXCOORD7;
 };
 #ifdef VERTEX
 cbuffer Clock : register(b1) {float4 clockTime : packoffset(c0);}
@@ -19,10 +21,12 @@ SamplerState nearestStop : register(s0);
 float4 atStop(float n,float y){return stops.SampleLevel(nearestStop,float2((n+.5)/16.,y),0);}
 Varying vsMain(float4 position : POSITION, float4 vertexColor : COLOR0, float2 uv : TEXCOORD0){
     Varying v;
-    float layer=clamp(round(position.z*2000.),0.,10.);
-    float row=(layer+.5)/11.;
+    float layer=clamp(round(position.z*2000.),0.,14.);
+    float row=(layer+.5)/15.;
+    v.localXY=position.xy;
+    [unroll] for(int i=0;i<5;i++)v.zones[i]=layer==10.?0.:atStop(i,13.5/15.);
     float4 world=mul(model,float4(position.xy,0.,1.));
-    // D3D11 clip space, no Vulkan Y inversion. Last row is the screen veil.
+    // D3D11 clip space, no Vulkan Y inversion. Row 10 is the screen veil.
     v.pos=layer==10. ? float4(position.xy,1.,1.) : mul(vp,world);
     v.data=vertexColor;
     v.uv=uv;
@@ -97,6 +101,22 @@ float4 border(Varying v,float2 p,float t,float style) {
     return float4((lerp(ink,src.rgb,.1)+.62*v.light.a*ember*v.light.rgb)*a,a*.72);
 }
 float4 psMain(Varying v) : SV_Target {
+    // Coverage is premultiplied exactly once in every material branch.
+    if(passRole!=9. && passRole!=6. && passRole!=16.){
+        float visibility=1.;
+        [unroll] for(int i=0;i<5;i++){
+            float4 zone=v.zones[i];
+            if(zone.w==0.)continue;
+            float2 delta=abs(v.localXY-(zone.xy*16.-8.))-zone.zw*5.;
+            float edge=smoothstep(-.12,.46,max(delta.x,delta.y));
+            visibility=min(visibility,lerp(i==0?.35:.11,1.,edge));
+        }
+        v.data.a*=visibility;
+    }
+    if(passRole==20.){
+        float4 pet=atlas.Sample(atlasSampler,v.uv);
+        return float4(pet.rgb*(1.+v.data.g*.34),1.)*(pet.a*v.data.a);
+    }
     bool modern=passRole>=10.;
     float role=passRole-(modern?10.:0.);
     // 0 = wings, 1 = crown, 2 = eye, 3 = wake, 4 = sparks. Native blend is
@@ -119,6 +139,16 @@ float4 psMain(Varying v) : SV_Target {
     if(style==1.)fieldUV=uv.yx*float2(.48,1.64)+float2(-.26*t,.044*sin(t*2.+uv.y*11.));
     if(style==6.)fieldUV=uv*float2(1.82,3.47)+float2(.082,-.19)*t;
     float4 field=flow.Sample(flowSampler,fieldUV);
+    if(passRole==21.){
+        float4 pet=atlas.Sample(atlasSampler,v.uv);
+        float level=dot(pet.rgb,float3(.26,.48,.26));
+        float3 ink=lerp(v.shade.rgb,v.core.rgb,smoothstep(.04,.48,level));
+        ink=lerp(ink,v.light.rgb,smoothstep(.38,.84,level));
+        ink=lerp(ink,v.glint.rgb,smoothstep(.78,1.,level));
+        float flash=filaments(style,uv,t,field,field.b)*smoothstep(.13,.78,level);
+        ink+=v.light.a*(.46*v.glint.rgb*flash+ink*v.data.g*.33);
+        return float4(ink,1.)*(pet.a*v.data.a);
+    }
     float3 fog=field.rgb;
     float3 stars=flow.Sample(flowSampler,v.sky.xy-drift*.32).rgb;
     // The wake flows from its right-hand root into the older samples.
@@ -141,6 +171,11 @@ float4 psMain(Varying v) : SV_Target {
         float3 spectral=lerp(v.core.rgb,v.light.rgb,ink);
         spectral+=v.glint.rgb*(.8*stars.b+.25*ink);
         float cover=src.a*life*.55*smoothstep(.03,.31,life+stars.r*.31);
+        if(passRole==16.){
+            float fracture=stars.b*.43+field.a*.34+field.g*.23;
+            cover*=smoothstep(.63,.81,life+fracture);
+            spectral+=v.glint.rgb*max(0.,1.-abs(life+fracture-.81)*9.);
+        }
         return float4(spectral*cover,cover*.65);
     }
     if(role==5.) {

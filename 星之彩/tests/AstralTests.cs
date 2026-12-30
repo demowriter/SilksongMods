@@ -236,7 +236,7 @@ static class AstralTests
             var outfit=state.Fx;
             string saved=outfit.Serialize();
             Check(outfit.ScreenEnabled && (outfit.AuraMask&0xffc0)==0xffc0 && state.Current[0]==ids[i-5],"complete second collection");
-            Check(saved.Split(',').Length==AstralDesign.Fields && outfit.Clone().Serialize()==saved,"new profile round trip");
+            Check(saved.Split(',').Length==AstralDesign.Classic && outfit.Clone().Serialize()==saved,"new profile round trip");
             Check(FxConfig.Parse(saved.Substring(0,saved.LastIndexOf(','))).AuraMask==0,"partial extension cannot activate legacy attachments");
             foreach (var paint in outfit.Paint) Check(paint.Colors?.Length==4 && paint.Style>=0,"all ten paints authored");
             int key=outfit.LayerKey;

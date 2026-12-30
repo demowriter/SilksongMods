@@ -54,7 +54,7 @@ namespace StarColor
             return new Frame { mesh = mesh, view = view, ink = ink,filter=filter };
         }
 
-        void Capture(Mesh mesh, MeshRenderer body, Texture ramp)
+        void Capture(Mesh mesh, MeshRenderer body, Texture ramp,bool fracture)
         {
             var material = body.sharedMaterial;
             if (!material || !material.HasProperty("_MainTex")) return;
@@ -85,6 +85,7 @@ namespace StarColor
             }
             f.mesh.SetColors(colors);
             f.mesh.SetTriangles(triangles, 0);
+            f.ink.SetFloat("_ShineStrength",fracture?16:6);
             f.ink.SetTexture("_MainTex", page);
             f.ink.SetTexture("_ShineTimelineTex", ramp);
             f.ink.SetFloat("_AmbientLerp", 1);
@@ -133,7 +134,7 @@ namespace StarColor
                 cooldown -= dt;
                 if (p.Evade && fx.Design.Has(2) || (fx.AuraMask&FxConfig.AuraAfterimage)!=0 && cooldown <= 0 && (p.Dash || p.Vx*p.Vx+p.Vy*p.Vy > 54)) {
                     cooldown = Mathf.Max(.043f, 7.1f/fx.AuraIntensity);
-                    Capture(mesh, body, ramp);
+                    Capture(mesh, body, ramp,p.Evade);
                 }
             } catch (Exception ex) {
                 disabled = true;

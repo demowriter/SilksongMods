@@ -87,7 +87,19 @@ namespace StarColor
         internal int Sigil, SigilSize = 100, SigilOpacity = 60;
         internal AstralForm Form;
         internal AstralDesign Design=new AstralDesign();
-        internal bool HasArt=>AuraMask!=0 || Design.Active;
+        internal int Preview, StudioToken;
+        internal bool HasArt=>Preview>=9 || AuraMask!=0 || Design.Active || NeedsPartner;
+        internal PactOptions Pact=new PactOptions();
+        internal int Companion=>Partner(Form);
+        internal int Partner(AstralForm active)=>FamiliarFlight.Choose(Design.Familiar,Pact.Has(PactOptions.Follow)?active:Form);
+        internal bool NeedsPartner {
+            get {
+                if(Companion!=0)return true;
+                if(Design.Familiar!=1 || !Pact.Has(PactOptions.Follow) || !(Design.Has(1) || Preview!=0))return false;
+                for(int i=AstralDesign.Phase+1;i<AstralDesign.WingColor;i+=10)if(Design.V[i]>=10)return true;
+                return false;
+            }
+        }
         internal bool Border=>ScreenEnabled || (AuraMask&AuraScreen)!=0 && Design.Has(1);
         internal int Inner, InnerSize=60, InnerOpacity=70, Ground, GroundSize=100, GroundOpacity=75;
         internal int Steps, Strike, IdleScreen, StrikeScreen, HurtScreen, FastScreen, ScreenOpacity=52;
@@ -178,6 +190,14 @@ namespace StarColor
             foreach (var paint in Paint) paint.Reset();
         }
 
+        internal bool Extended {
+            get {
+                var x=Design.V;
+                for(int i=AstralDesign.Phase;i<AstralDesign.WingColor;i+=10)if(x[i]>11)return true;
+                for(int i=AstralDesign.Classic;i<AstralDesign.Fields;i++)if(x[i]!=(i<AstralDesign.Response?-1:100))return true;
+                return false;
+            }
+        }
         internal string Serialize()
         {
             string line = $"#FX:{SplitMode},{SplitAngle},{SplitOffset},{SplitSoftness},{SplitSeam}," +
@@ -189,7 +209,8 @@ namespace StarColor
             result.Append($",{(int)Form},{Inner},{InnerSize},{InnerOpacity},{Ground},{GroundSize},{GroundOpacity}," +
                           $"{Steps},{Strike},{IdleScreen},{StrikeScreen},{HurtScreen},{FastScreen},{ScreenOpacity}");
             for (int i=5;i<Paint.Length;i++) result.Append(Paint[i].Encode());
-            for(int i=AstralDesign.Start;i<AstralDesign.Fields;i++) result.Append(',').Append(Design.V[i]);
+            int count=Extended?AstralDesign.Fields:AstralDesign.Classic;
+            for(int i=AstralDesign.Start;i<count;i++) result.Append(',').Append(Design.V[i]);
             return result.ToString();
         }
 
@@ -200,9 +221,9 @@ namespace StarColor
             var parts = line.Substring(4).Split(',');
             // A truncated extension must not clamp a 16-bit mask to every old attachment.
             if (parts.Length < 13 || (parts.Length > 53 && parts.Length < 101) ||
-                (parts.Length>101 && parts.Length!=AstralDesign.Fields)) return fx;
-            if(parts.Length==AstralDesign.Fields){
-                var data=new int[AstralDesign.Fields];
+                (parts.Length>101 && parts.Length!=AstralDesign.Classic && parts.Length!=AstralDesign.Fields)) return fx;
+            if(parts.Length>=AstralDesign.Classic){
+                var data=new int[parts.Length];
                 for(int i=AstralDesign.Start;i<data.Length;i++)
                     if(!int.TryParse(parts[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out data[i]))return fx;
                 if(!fx.Design.Read(data))return fx;
@@ -235,7 +256,7 @@ namespace StarColor
             fx.SigilOpacity = Read(16,60,10,100);
             if (parts.Length > 52) {
                 int form = Read(52,0,0,int.MaxValue);
-                if (form <= (int)(parts.Length==AstralDesign.Fields ? AstralForm.Nucleus : extended ? AstralForm.Plume : AstralForm.Blossom)) fx.Form=(AstralForm)form;
+                if (form <= (int)(parts.Length>=AstralDesign.Classic ? AstralForm.Nucleus : extended ? AstralForm.Plume : AstralForm.Blossom)) fx.Form=(AstralForm)form;
             }
             if (extended) {
                 fx.Inner = Read(53,0,0,12); fx.InnerSize = Read(54,60,30,90); fx.InnerOpacity = Read(55,70,10,100);

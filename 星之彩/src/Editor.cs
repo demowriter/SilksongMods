@@ -274,7 +274,7 @@ namespace StarColor
             int start=tab==0?X:20;
             Fill(start,509,Right-start,1,Stroke);
             string error=FlowRenderer.Failed?L("着色器载入失败，已恢复原色","Shader unavailable. Original colors restored."):Warning();
-            bool edit=tab==0 || tab==1 || tab==4;
+            bool edit=!studioOpen && (tab==0 || tab==1 || tab==4);
             if(edit){
                 for(int i=0;i<2;i++)if(Button(605+63*i,512,60,27,i==0?L("撤销","Undo"):L("重做","Redo"),false,i==0?history.CanUndo:history.CanRedo,13)){
                     history.Step(state,i==0);ResetEditor();dirty=true;Apply();
@@ -283,6 +283,7 @@ namespace StarColor
             Text(start,513,(edit?599:Right)-start,26,error??(Time.unscaledTime<noticeUntil?notice:null)??note,13,error==null?Muted:Warm);
         }
         void SwitchTab(int next){
+            CloseStudio(false);finishRow=-1;
             fxCue=0;phasePreview=false;isSkin=false;editName=null;
             if(next!=4)AstralArt.ClosePreview();
             tab=next;pickingMove=false;pending=null;notice=null;crestKey=null;ResetEditor();Apply();
@@ -298,12 +299,13 @@ namespace StarColor
             if(Button(476,12,61,32,state.Language==0?L("自动","Auto"):state.Language==1?"中文":"EN",false,true,13)){
                 state.Language=(state.Language+1)%3;RefreshLanguage();dirty=true;confirm=-1;notice=null;
             }
-            if(Toggle(541,11,state.Enabled,L("调色","Dye"))){
+            if(!studioOpen && Toggle(541,11,state.Enabled,L("调色","Dye"))){
                 state.Enabled=!state.Enabled;Changed();
             }
             if(Button(636,12,92,32,shortcut.Value+L("  收起","  Close"),false,true,13)){Show(false);return;}
             Fill(18,54,W-36,1,Stroke);
-            if(tab==0){Fill(179,65,1,462,Stroke);DrawEditor();}
+            if(studioOpen)DrawStudio();
+            else if(tab==0){Fill(179,65,1,462,Stroke);DrawEditor();}
             else if(tab==4)DrawFxTab();
             else if(tab==1)DrawOptions();
             else if(tab==3)DrawCrests();

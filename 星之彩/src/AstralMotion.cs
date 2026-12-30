@@ -63,7 +63,9 @@ namespace StarColor
     {
         internal int Preview;
         internal bool Danger,Contact, Kill, Boss, Parry, Evade, Binding;
-        internal float TargetX,TargetY;
+        internal float TargetX,TargetY,LookX,LookY;
+        internal bool Focus, Rehearsal;
+        internal int ArtFamily,ArtId;
         internal float X, Y, Vx, Vy, Top, Hit, Foot;
         internal bool Sprint, Hurt, Right, Skill, Custom;
         internal bool Air, Jump2, Dash, Strike, Cast, Charge, Charged, Heavy, Full, Critical, Mirrored;
@@ -116,14 +118,14 @@ namespace StarColor
                 ResetAction();
                 preview=pose.Preview;
             }
-            if (preview!=0) {
+            if (preview!=0 && !pose.Rehearsal) {
                 pose.Charged=preview==1;
                 pose.Heavy=preview==2;
                 pose.Dash=pose.Strike=pose.Cast=pose.Charge=pose.Hurt=pose.Skill=pose.Sprint=false;
                 pose.Air=pose.Jump2=pose.Critical=pose.Full=false;
                 pose.Vx=pose.Vy=pose.Hit=0;
             }
-            if(preview!=0)pose.Contact=pose.Evade=pose.Parry=pose.Binding=pose.Kill=pose.Boss=false;
+            if(preview!=0 && !pose.Rehearsal)pose.Contact=pose.Evade=pose.Parry=pose.Binding=pose.Kill=pose.Boss=false;
             Divine.Step(pose,fx,dt);
             var design=fx.Design;
             form=Divine.Form;
@@ -180,21 +182,23 @@ namespace StarColor
             int start=Sparks.Count;
             if ((fx.AuraMask & FxConfig.AuraHalo)!=0 && design.Visible(2)) {
                 form=design.Shape(2,Divine.Form);Sparks.Row=FxConfig.HaloRow;Astrolabe(critical);
+                Pulse(Crown,design.Gain(2));
                 Divine.Adjust(Crown,0,Crown.Count,2,fx,0,.5f);Divine.Adjust(Sparks,start,Sparks.Count,2,fx,0,.5f);
             }
             start=Sparks.Count;
             if ((fx.AuraMask & FxConfig.AuraEye)!=0 && design.Visible(3)) {
                 Sparks.Row=FxConfig.EyeRow;Oracle();
+                Pulse(Eye,design.Gain(3));
                 float cy=height+.48f*scale;
                 Divine.Adjust(Eye,0,Eye.Count,3,fx,0,cy);Divine.Adjust(Seal,0,Seal.Count,3,fx,0,cy);
                 Divine.Adjust(Sparks,start,Sparks.Count,3,fx,0,cy);
             }
-            if(design.V[195]>=0 || design.V[196]>=0){left=0;right=1;}
             OtherWing.Count=0;
             if ((fx.AuraMask & FxConfig.AuraWings)!=0) { Sparks.Row=FxConfig.WingRow; FeatherFan(fx); }
+            Divine.Attach(this,fx,pose,dt);
             if ((fx.AuraMask & FxConfig.AuraTrail) != 0) {
                 Sparks.Row=FxConfig.TrailRow;
-                Wake.Step(pose.X, pose.Y, dt, scale, strength, Energy, split);
+                Wake.Step(pose.X, pose.Y, dt, scale, strength, Energy*design.Gain(4), split,Divine.Resonance);
                 WakeStars();
             }
             else Wake.Clear();
@@ -204,6 +208,8 @@ namespace StarColor
             Divine.Dim(Sparks,fade,protect);Divine.Dim(Crown,fade*(design.Has(32)?1-.34f*Impact:1),protect);
             Divine.Dim(Sigil,fade,protect);Divine.Dim(Orbits,fade,protect);
             Divine.Dim(Divine.Rear,fade,protect);Divine.Dim(Divine.Front,fade*Divine.Safety,protect);
+            Divine.Dim(Divine.Mechanism,fade,protect);Divine.Dim(Divine.Dream,fade,protect);
+            Divine.Dim(Divine.Impacts,fade,protect);
             Divine.Dim(Divine.Visions,fade,protect);Divine.Dim(Reactions.Veil,fade*Divine.Safety,false);
             Divine.Dim(Reactions.Spray,fade*Divine.Safety,protect);Divine.Dim(Wake.Strip,fade,protect);
             Divine.Dim(Eye,fade,false);Divine.Dim(Seal,fade,false);
@@ -322,8 +328,9 @@ namespace StarColor
                         bow = blade == 0 ? .08f : -.09f;
                         break;
                 }
-                fan += lift * (.14f - .052f * blade) + Energy * (.115f - .086f * blade);
-                float span = reach * scale * (1 + .13f * lift + .24f * Energy - .25f * focus + .26f * Impact);
+                float response=fx.Design.Gain(part);
+                fan += response*(lift * (.14f - .052f * blade) + Energy * (.115f - .086f * blade));
+                float span = reach * scale * (1 + response*(.13f * lift + .24f * Energy - .25f * focus + .26f * Impact + Divine.ContactWave*.14f));
                 float open=Divine.Spread*fx.Design.V[129+part]*.01f;
                 span*=Min(1.34f,.6f+.4f*open)*(1-.34f*Divine.Bind);
                 fan=fan*Min(1.45f,open)*(1-Divine.Bind)+Divine.Bind*(1.21f-.31f*blade);
@@ -377,6 +384,11 @@ namespace StarColor
                             ty - span * .19f * (float)Sin(tangent), .232f * span,
                             side * tangent, zone, Energy, alpha * (.25f + .28f * Energy), .75f, .25f, .248f);
                     }
+                }
+                if(fx.Design.WingPainted(part)){
+                    float row=(11+part)*.0005f;
+                    for(int j=first;j<Wings.Count;j++)Wings.Vertices[j].Z=row;
+                    for(int j=stars;j<Sparks.Count;j++)Sparks.Vertices[j].Z=row;
                 }
                 Divine.Adjust(Wings,first,Wings.Count,part,fx,0,.2f);
                 Divine.Adjust(Sparks,stars,Sparks.Count,part,fx,0,.2f);
@@ -501,7 +513,7 @@ namespace StarColor
             float size = fx.SigilSize * .01f * scale;
             float y = .31f + .06f * (float)Sin(time*1.15f);
             float angle = pattern==1 ? orbit : pattern==2 ? .11f*(float)Sin(orbit*1.41f) : -orbit;
-            float a = (.69f+.26f*focus+.56f*Impact) * (1-.43f*fold);
+            float a = (.69f+(.26f*focus+.56f*Impact+.28f*Divine.Resonance)*fx.Design.Gain(5)) * (1-.43f*fold);
             if (form != AstralForm.Astral) a *= 1 - .19f*focus - .27f*Impact;
             float r = size*(2.97f + .08f*(float)Sin(time*1.82f) - .41f*focus + .62f*Impact);
             if ((fx.AuraMask & FxConfig.AuraSigil)!=0) {
@@ -514,9 +526,9 @@ namespace StarColor
             }
             if ((fx.AuraMask & FxConfig.AuraInner)!=0)
                 Ring(fx.Inner,FxConfig.InnerRow,y,r*fx.InnerSize*.01f,
-                     (pattern==1?-1:1)*orbit*1.73f+.38f,fx.InnerOpacity*.01f*a);
+                     (pattern==1?-1:1)*orbit*1.73f+.38f,fx.InnerOpacity*.01f*a*(1+(fx.Design.Gain(6)-1)*.45f*Energy));
             if ((fx.AuraMask & FxConfig.AuraGround)!=0 && !pose.Air) {
-                float radius = fx.GroundSize*.0155f*scale*(1+.07f*(float)Sin(time*2.4f)+.18f*Energy);
+                float radius = fx.GroundSize*.0155f*scale*(1+.07f*(float)Sin(time*2.4f)+.18f*Energy*fx.Design.Gain(7));
                 float alpha = fx.GroundOpacity*.01f*(.83f+.17f*Energy);
                 Ring(fx.Ground,FxConfig.GroundRow,pose.Foot,radius,-orbit*2.3f,alpha,.24f);
                 if (landing>0) Ring(fx.Ground,FxConfig.GroundRow,pose.Foot,radius*(1.8f-.8f*landing),
@@ -524,6 +536,17 @@ namespace StarColor
             }
         }
 
+        void Pulse(AstralStrip strip,float response){
+            if(response==1 || strip.Count==0)return;
+            float y=0;
+            for(int i=0;i<strip.Count;i++)y+=strip.Vertices[i].Y;
+            y/=strip.Count;
+            float scale=1+.23f*(response-1)*Energy;
+            for(int i=0;i<strip.Count;i++){
+                ref var v=ref strip.Vertices[i];v.X*=scale;v.Y=y+(v.Y-y)*scale;
+                v.Energy=(byte)Min(255,v.Energy*response);
+            }
+        }
         void Oracle()
         {
             float split = (left+right)*.5f;
@@ -542,7 +565,7 @@ namespace StarColor
                     float u = i/12f, x = u*2-1;
                     float lid = .54f+.46f*Open + (1-Open)*x*x*.2f;
                     Eye.Pair(x*wide,y-.041f*scale*x*x,0,.515f*wide*lid,
-                             u,.482f,1,split,Impact,u,reveal*alpha);
+                             u,.482f,1,split,Max(Impact,Divine.Contract),u,reveal*alpha);
                 }
             }
             if (focus < .01f && release==0) return;

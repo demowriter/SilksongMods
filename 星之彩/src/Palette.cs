@@ -213,7 +213,7 @@ namespace StarColor
             }
             for(int i=n;i<lines.Length;i++){
                 var pair=lines[i].Split('\t');
-                if((pair.Length>2 && (pair[0]=="@slot" || pair[0]=="@outfit")) || (pair[0]=="@quality" && pair.Length==2 && pair[1].Length==1)){
+                if(pair[0]=="@pact" || pair[0]=="@budget" || (pair.Length>2 && (pair[0]=="@slot" || pair[0]=="@outfit")) || (pair[0]=="@quality" && pair.Length==2 && pair[1].Length==1)){
                     result.ReadExtra(pair);continue;
                 }
                 if(pair.Length!=2 || !ValidKey(pair[0]) || result.Links.ContainsKey(CrestKey(pair[0])))throw new InvalidDataException("Invalid crest binding");

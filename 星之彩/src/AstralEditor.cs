@@ -59,7 +59,7 @@ namespace StarColor
                 ResetEditor(); Changed();
             }
             if(Button(Right-158,132,158,30,L("还原此部件","Reset this piece"),false,true,13)) {
-                paint.Reset(); ResetEditor(); Changed();
+                paint.Reset();if(fxPiece>0)fx.Design.V[AstralDesign.Response+fxPiece+1]=100; ResetEditor(); Changed();
             }
 
             for(int i=0;i<4;i++) {
@@ -114,12 +114,10 @@ namespace StarColor
                 if(nextGlow!=glow)paint.Glow=nextGlow;
                 Changed();
             }
-            if(Button(X,468,262,27,L("流速跟随角色","Use hero rate"),paint.Speed<0,true,13)) {
-                paint.Speed=-1; Changed();
-            }
-            if(Button(X+276,468,262,27,L("辉光跟随角色","Use hero glow"),paint.Glow<0,true,13)) {
-                paint.Glow=-1; Changed();
-            }
+            if(Button(X,468,127,27,L("流速跟随","Auto rate"),paint.Speed<0,true,13)){paint.Speed=-1;Changed();}
+            if(Button(X+135,468,127,27,L("辉光跟随","Auto glow"),paint.Glow<0,true,13)){paint.Glow=-1;Changed();}
+            if(fxPiece>0)Bar(fx,AstralDesign.Response+fxPiece+1,X+276,470,262,L("响应","Gain"),0,200);
+            else if(Button(X+276,468,262,27,L("分开调整左右翼","Tune each wing"),false,true,13)){fxSubTab=6;fit=0;finishRow=-1;}
         }
 
         void DrawSigilTab(FxConfig fx)
